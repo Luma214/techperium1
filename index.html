@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#070b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TechImpérium – podnikateľský simulátor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<style>
+:root{
+  --bg:#070b14;--bg2:#0c1220;--panel:#111827;--panel2:#151e31;--line:#1f2a44;--line2:#2a3758;
+  --txt:#e6ecff;--mut:#8a97b8;--mut2:#5d6a8a;
+  --acc:#22d3ee;--acc2:#8b5cf6;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;--gold:#facc15;
+  --grad:linear-gradient(135deg,#22d3ee 0%,#8b5cf6 100%);
+  --r:16px;--r2:12px;
+  --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(900px 500px at 10% -10%,rgba(34,211,238,.10),transparent 60%),radial-gradient(800px 500px at 110% 10%,rgba(139,92,246,.12),transparent 60%);pointer-events:none;z-index:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select{font:inherit;color:var(--txt)}
+.hidden{display:none!important}
+
+/* ===== layout ===== */
+#app{position:relative;z-index:1;display:flex;min-height:100vh}
+#side{width:240px;flex:0 0 240px;border-right:1px solid var(--line);background:rgba(10,15,27,.75);backdrop-filter:blur(14px);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px 12px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+#view{padding:18px 22px 40px;max-width:1200px;width:100%;margin:0 auto;animation:viewIn .35s ease}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:.2px;padding:4px 8px 18px}
+.logo .lg{width:36px;height:36px;border-radius:11px;background:var(--grad);display:grid;place-items:center;font-size:19px;box-shadow:0 6px 20px rgba(34,211,238,.35)}
+.logo small{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.navi{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;color:var(--mut);font-weight:600;position:relative;transition:.2s;width:100%;text-align:left}
+.navi:hover{background:var(--panel);color:var(--txt)}
+.navi.on{background:linear-gradient(135deg,rgba(34,211,238,.16),rgba(139,92,246,.16));color:var(--txt);box-shadow:inset 0 0 0 1px rgba(139,92,246,.35)}
+.navi .ni{font-size:18px;width:22px;text-align:center}
+.badge{min-width:19px;height:19px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center;margin-left:auto;animation:pop .3s}
+@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+
+/* ===== topbar ===== */
+#top{position:sticky;top:0;z-index:20;background:rgba(7,11,20,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:calc(10px + var(--st)) 22px 10px;display:flex;align-items:center;gap:14px}
+#top .co{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#top .co small{display:block;color:var(--mut);font-weight:500;font-size:12px}
+.tb-sp{flex:1}
+.cash{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:12px;position:relative;white-space:nowrap}
+.cash.neg{color:var(--bad)}
+.lvl{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:5px 10px 5px 5px;border-radius:12px}
+.lvl .lb{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;font-weight:900;font-size:13px}
+.lvl .lx{width:70px}
+.lvl .lx div{font-size:11px;color:var(--mut)}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--grad);border-radius:6px;transition:width .5s ease}
+.bar.g>i{background:linear-gradient(90deg,#16a34a,#22c55e)}
+.bar.w>i{background:linear-gradient(90deg,#d97706,#f59e0b)}
+.bar.b>i{background:linear-gradient(90deg,#dc2626,#ef4444)}
+.clock{font-size:12px;color:var(--mut);text-align:right;white-space:nowrap}
+.clock b{color:var(--txt);font-size:14px;display:block}
+.stars{color:var(--gold);letter-spacing:1px;font-size:13px;white-space:nowrap}
+.stars .e{color:var(--line2)}
+.float{position:fixed;font-weight:900;pointer-events:none;z-index:100;animation:floatUp 1.3s ease-out forwards;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+@keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(.8)}15%{opacity:1;transform:translateY(-6px) scale(1.1)}100%{opacity:0;transform:translateY(-46px) scale(1)}}
+
+/* ===== bottom nav (mobile) ===== */
+#bnav{display:none}
+
+/* ===== common ===== */
+h1{font-size:24px;margin:4px 0 4px;letter-spacing:-.3px}
+h2{font-size:18px;margin:22px 0 10px;letter-spacing:-.2px;display:flex;align-items:center;gap:8px}
+h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.small{font-size:12.5px}.tiny{font-size:11px}
+.row{display:flex;align-items:center;gap:10px}
+.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.gauto{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:16px;position:relative;transition:transform .2s,border-color .2s,box-shadow .2s}
+.card.hov:hover{transform:translateY(-2px);border-color:var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card.glow{box-shadow:0 0 0 1px rgba(34,211,238,.35),0 10px 40px rgba(34,211,238,.12)}
+.card.lock{opacity:.55}
+.kpi .k{color:var(--mut);font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:22px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.kpi .d{font-size:12px;margin-top:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 16px;border-radius:12px;font-weight:700;background:var(--panel2);border:1px solid var(--line2);transition:transform .12s,filter .2s,opacity .2s;white-space:nowrap;user-select:none}
+.btn:active{transform:scale(.96)}
+.btn.p{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 20px rgba(139,92,246,.3)}
+.btn.g{background:linear-gradient(135deg,#16a34a,#22c55e);border:0;color:#fff}
+.btn.r{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4);color:#fca5a5}
+.btn.s{padding:6px 11px;font-size:13px;border-radius:10px}
+.btn.xs{padding:4px 9px;font-size:12px;border-radius:8px}
+.btn.w{width:100%}
+.btn[disabled],.btn.dis{opacity:.4;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:20px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap;transition:.2s}
+.chip.on{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.5);color:var(--txt)}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;background:var(--line);color:var(--mut)}
+.tag.ref{background:rgba(245,158,11,.15);color:#fbbf24}
+.tag.ok{background:rgba(34,197,94,.15);color:#4ade80}
+.tag.bad{background:rgba(239,68,68,.15);color:#f87171}
+.tag.acc{background:rgba(34,211,238,.15);color:#67e8f9}
+.tag.vi{background:rgba(139,92,246,.18);color:#c4b5fd}
+.ico{width:46px;height:46px;flex:0 0 46px;border-radius:13px;display:grid;place-items:center;font-size:23px;background:linear-gradient(135deg,rgba(34,211,238,.13),rgba(139,92,246,.18));border:1px solid var(--line)}
+.ico.sm{width:36px;height:36px;flex-basis:36px;font-size:18px;border-radius:10px}
+.ico.lg{width:64px;height:64px;flex-basis:64px;font-size:32px;border-radius:18px}
+.inp{background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;width:100%;outline:none;transition:border-color .2s}
+.inp:focus{border-color:var(--acc)}
+.inp.sm{padding:6px 9px;width:96px;text-align:right;font-weight:700}
+.search{margin-bottom:10px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+#view.anim .item,#view.anim .card{animation:itemIn .35s ease both}
+@keyframes itemIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.item .nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sp{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.strike{text-decoration:line-through;color:var(--mut2);font-size:12px;font-weight:600}
+.step{display:flex;align-items:center;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.step button{width:32px;height:32px;font-size:18px;font-weight:700;color:var(--acc)}
+.step span{min-width:30px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.empty{text-align:center;padding:30px 16px;color:var(--mut);border:1px dashed var(--line2);border-radius:var(--r)}
+.empty .e{font-size:38px;margin-bottom:6px}
+.sep{height:1px;background:var(--line);margin:12px 0}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tbl td.r,.tbl th.r{text-align:right}
+.tblw{overflow-x:auto}
+.toggle{width:44px;height:26px;border-radius:14px;background:var(--line2);position:relative;transition:.25s;flex:0 0 44px}
+.toggle:after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.25s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.toggle.on{background:var(--ok)}
+.toggle.on:after{left:21px}
+.alert{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.35);font-weight:600;font-size:13.5px}
+.alert.r{background:rgba(239,68,68,.09);border-color:rgba(239,68,68,.35)}
+.alert.b{background:rgba(34,211,238,.08);border-color:rgba(34,211,238,.35)}
+.pulse{animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,211,238,.45)}50%{box-shadow:0 0 0 8px rgba(34,211,238,0)}}
+.meter{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700}
+.meter .bar{width:60px}
+
+/* ===== shop scene ===== */
+.scene{height:150px;border-radius:var(--r);background:linear-gradient(180deg,#132036 0%,#0d1729 70%,#1a2440 70%,#141c31 100%);border:1px solid var(--line);position:relative;overflow:hidden;margin-bottom:14px}
+.scene .shelfs{position:absolute;left:14px;right:14px;top:22px;display:flex;gap:6px;flex-wrap:wrap;max-height:76px;overflow:hidden}
+.scene .sh{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.05);display:grid;place-items:center;font-size:17px;border-bottom:3px solid #334155}
+.scene .sh.e{opacity:.25}
+.scene .cust{position:absolute;bottom:14px;font-size:26px;animation:walk 1.2s ease-out both}
+@keyframes walk{from{transform:translateX(-80px);opacity:0}to{transform:none;opacity:1}}
+.scene .desk{position:absolute;right:20px;bottom:10px;font-size:30px}
+.scene .lbl{position:absolute;left:14px;bottom:8px;font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+
+/* ===== modal ===== */
+#modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
+#modal .bk{position:absolute;inset:0;background:rgba(2,6,15,.7);backdrop-filter:blur(4px);animation:fade .25s}
+#modal .sheet{position:relative;width:100%;max-width:560px;max-height:88vh;overflow:auto;background:linear-gradient(180deg,#141d31,#0f1626);border:1px solid var(--line2);border-radius:22px;padding:20px;animation:sheetIn .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes sheetIn{from{opacity:0;transform:translateY(40px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.mx{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:10px;background:var(--panel);font-size:18px}
+.sig{width:100%;height:150px;background:#f8fafc;border-radius:12px;touch-action:none;display:block;cursor:crosshair}
+.terms{max-height:150px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12.5px;color:var(--mut)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:13.5px;cursor:pointer}
+.chk .bx{width:22px;height:22px;flex:0 0 22px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;transition:.2s;font-size:13px;color:transparent}
+.chk.on .bx{background:var(--ok);border-color:var(--ok);color:#fff}
+.stepper{display:flex;gap:6px;margin-bottom:16px}
+.stepper i{flex:1;height:4px;border-radius:4px;background:var(--line)}
+.stepper i.on{background:var(--grad)}
+.pkg{cursor:pointer}
+.pkg.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(34,211,238,.35)}
+.spin{width:54px;height:54px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--acc);animation:spin 1s linear infinite;margin:10px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== toasts ===== */
+#toasts{position:fixed;top:calc(70px + var(--st));right:16px;z-index:80;display:flex;flex-direction:column;gap:8px;width:330px;max-width:calc(100vw - 24px);pointer-events:none}
+.toast{display:flex;gap:10px;align-items:center;background:rgba(17,24,39,.96);border:1px solid var(--line2);border-left:4px solid var(--acc);border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:tIn .35s cubic-bezier(.2,.9,.3,1.3);pointer-events:auto}
+.toast.ok{border-left-color:var(--ok)}.toast.bad{border-left-color:var(--bad)}.toast.warn{border-left-color:var(--warn)}.toast.vi{border-left-color:var(--acc2)}
+.toast .ti{font-size:20px}
+.toast.out{animation:tOut .3s forwards}
+@keyframes tIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes tOut{to{opacity:0;transform:translateX(40px)}}
+
+/* ===== confetti ===== */
+.cf{position:fixed;top:-10px;width:9px;height:14px;z-index:90;pointer-events:none;animation:cf 2.2s ease-in forwards}
+@keyframes cf{to{transform:translateY(105vh) rotate(720deg);opacity:.8}}
+
+/* ===== start screen ===== */
+#start{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+#start:before{content:"";position:absolute;inset:0;background:radial-gradient(600px 400px at 30% 20%,rgba(34,211,238,.18),transparent 60%),radial-gradient(600px 400px at 70% 80%,rgba(139,92,246,.2),transparent 60%)}
+.st-box{position:relative;width:100%;max-width:720px;text-align:center;animation:viewIn .6s ease}
+.st-logo{width:96px;height:96px;margin:0 auto 18px;border-radius:28px;background:var(--grad);display:grid;place-items:center;font-size:48px;box-shadow:0 20px 60px rgba(139,92,246,.45);animation:float 3s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.st-title{font-size:42px;font-weight:900;letter-spacing:-1px;margin:0;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ind{cursor:pointer;text-align:left}
+.ind.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(34,211,238,.4)}
+
+/* ===== mobile ===== */
+@media (max-width:900px){
+  #side{display:none}
+  #view{padding:14px 14px calc(96px + var(--sb))}
+  #top{padding:calc(8px + var(--st)) 12px 8px;gap:8px}
+  #top .co{max-width:110px;font-size:14px}
+  #top .co small{display:none}
+  .cash{font-size:16px;padding:5px 9px}
+  .lvl .lx{display:none}
+  .lvl{padding:4px}
+  .clock{font-size:11px}
+  .clock b{font-size:12.5px}
+  .stars{display:none}
+  #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(9,13,24,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--sb))}
+  #bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--mut);padding:4px 0;position:relative;transition:.2s}
+  #bnav button .ni{font-size:21px;transition:transform .2s}
+  #bnav button.on{color:var(--txt)}
+  #bnav button.on .ni{transform:translateY(-2px) scale(1.12)}
+  #bnav .badge{position:absolute;top:-2px;left:50%;margin-left:6px;height:17px;min-width:17px;font-size:10px}
+  .g4{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:1fr}
+  .kpi .v{font-size:19px}
+  h1{font-size:21px}
+  #modal{padding:0;align-items:flex-end}
+  #modal .sheet{border-radius:22px 22px 0 0;max-height:92vh;padding-bottom:calc(20px + var(--sb))}
+  #toasts{top:auto;bottom:calc(80px + var(--sb));right:12px;left:12px;width:auto}
+  .st-title{font-size:34px}
+  .hide-m{display:none!important}
+}
+@media (max-width:420px){.g2.m1{grid-template-columns:1fr}}
+@media (min-width:901px){.hide-d{display:none!important}}
+
+</style>
+</head>
+<body>
+<div id="app" class="hidden">
+  <aside id="side"></aside>
+  <div id="main"><header id="top"></header><main id="view"></main></div>
+  <nav id="bnav"></nav>
+</div>
+<div id="start" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<div id="toasts"></div>
+<script>
+// ================== DÁTA HRY ==================
+// Ceny sú orientačné maloobchodné ceny v SK (s DPH), podľa bežných e-shopov typu Alza.sk.
+const CATS={
+  cpu:{n:'Procesory',i:'🧠'},gpu:{n:'Grafické karty',i:'🎴'},mb:{n:'Základné dosky',i:'🧩'},ram:{n:'Pamäte RAM',i:'💾'},
+  ssd:{n:'SSD disky',i:'💽'},psu:{n:'Zdroje',i:'🔌'},case:{n:'PC skrinky',i:'🗄️'},cooler:{n:'Chladiče',i:'❄️'},
+  mouse:{n:'Myši',i:'🖱️'},keyboard:{n:'Klávesnice',i:'⌨️'},mousepad:{n:'Podložky',i:'🟪'},headphones:{n:'Slúchadlá',i:'🎧'},
+  earbuds:{n:'Bezdrôtové do uší',i:'🎵'},speakers:{n:'Reproduktory',i:'🔊'},monitor:{n:'Monitory',i:'🖥️'},
+  phone:{n:'Mobilné telefóny',i:'📱'},tablet:{n:'Tablety',i:'📲'},watch:{n:'Inteligentné hodinky',i:'⌚'},laptop:{n:'Notebooky',i:'💻'},
+  console:{n:'Herné konzoly',i:'🕹️'},controller:{n:'Ovládače',i:'🎮'},joystick:{n:'Joysticky a volanty',i:'🛩️'},game:{n:'Hry',i:'💿'},
+  tv:{n:'Televízory',i:'📺'},appliance:{n:'Spotrebiče',i:'🏠'},software:{n:'Softvér',i:'📀'},pcbuild:{n:'Zostavy PC',i:'🖥️'}
+};
+// [id, kategória, značka, názov, cena €, popularita 1-5, parametre, repas]
+const RAW=[
+// ---- Procesory (s=socket, tdp=W, perf=výkon) ----
+['r5-5600','cpu','AMD','Ryzen 5 5600',95,4,{s:'AM4',tdp:65,perf:40}],
+['r7-5700x3d','cpu','AMD','Ryzen 7 5700X3D',209,4,{s:'AM4',tdp:105,perf:55}],
+['r5-7600x','cpu','AMD','Ryzen 5 7600X',195,4,{s:'AM5',tdp:105,perf:58}],
+['r5-9600x','cpu','AMD','Ryzen 5 9600X',225,3,{s:'AM5',tdp:105,perf:64}],
+['r7-7800x3d','cpu','AMD','Ryzen 7 7800X3D',359,5,{s:'AM5',tdp:120,perf:80}],
+['r7-9800x3d','cpu','AMD','Ryzen 7 9800X3D',469,5,{s:'AM5',tdp:120,perf:90}],
+['r9-9950x3d','cpu','AMD','Ryzen 9 9950X3D',699,3,{s:'AM5',tdp:170,perf:96}],
+['i5-14400f','cpu','Intel','Core i5-14400F',155,4,{s:'LGA1700',tdp:148,perf:52}],
+['i7-14700k','cpu','Intel','Core i7-14700K',369,3,{s:'LGA1700',tdp:253,perf:75}],
+['i9-14900k','cpu','Intel','Core i9-14900K',469,2,{s:'LGA1700',tdp:253,perf:82}],
+['u5-245k','cpu','Intel','Core Ultra 5 245K',239,3,{s:'LGA1851',tdp:159,perf:65}],
+['u7-265k','cpu','Intel','Core Ultra 7 265K',289,3,{s:'LGA1851',tdp:250,perf:78}],
+['u9-285k','cpu','Intel','Core Ultra 9 285K',569,2,{s:'LGA1851',tdp:250,perf:88}],
+['r5-3600-r','cpu','AMD','Ryzen 5 3600',55,3,{s:'AM4',tdp:65,perf:30},1],
+['i5-12400f-r','cpu','Intel','Core i5-12400F',89,3,{s:'LGA1700',tdp:117,perf:44},1],
+// ---- Grafiky ----
+['rtx4060','gpu','MSI','GeForce RTX 4060 Ventus 2X 8GB',289,4,{tdp:115,perf:40,vram:8}],
+['rtx5060','gpu','MSI','GeForce RTX 5060 Ventus 2X 8GB',309,5,{tdp:145,perf:45,vram:8}],
+['rtx5060ti','gpu','ASUS','Dual GeForce RTX 5060 Ti 16GB',449,4,{tdp:180,perf:54,vram:16}],
+['rtx5070','gpu','Gigabyte','GeForce RTX 5070 Windforce OC 12GB',589,5,{tdp:250,perf:66,vram:12}],
+['rtx5070ti','gpu','ASUS','TUF Gaming GeForce RTX 5070 Ti 16GB',899,4,{tdp:300,perf:78,vram:16}],
+['rtx5080','gpu','MSI','GeForce RTX 5080 Gaming Trio OC 16GB',1229,3,{tdp:360,perf:88,vram:16}],
+['rtx5090','gpu','MSI','GeForce RTX 5090 Gaming Trio OC 32GB',2499,2,{tdp:575,perf:100,vram:32}],
+['rx9060xt','gpu','Sapphire','Pulse Radeon RX 9060 XT 16GB',379,4,{tdp:160,perf:52,vram:16}],
+['rx9070','gpu','Sapphire','Pulse Radeon RX 9070 16GB',589,3,{tdp:220,perf:70,vram:16}],
+['rx9070xt','gpu','PowerColor','Hellhound Radeon RX 9070 XT 16GB',699,4,{tdp:304,perf:76,vram:16}],
+['arcb580','gpu','Intel','Arc B580 12GB',279,2,{tdp:190,perf:42,vram:12}],
+['rtx3070-r','gpu','NVIDIA','GeForce RTX 3070 8GB',279,3,{tdp:220,perf:46,vram:8},1],
+['rtx3060-r','gpu','NVIDIA','GeForce RTX 3060 12GB',199,4,{tdp:170,perf:36,vram:12},1],
+['rx6700xt-r','gpu','AMD','Radeon RX 6700 XT 12GB',229,3,{tdp:230,perf:42,vram:12},1],
+// ---- Základné dosky ----
+['b550-tom','mb','MSI','MAG B550 Tomahawk',149,4,{s:'AM4',ram:'DDR4'}],
+['b650-tuf','mb','ASUS','TUF Gaming B650-Plus WiFi',199,4,{s:'AM5',ram:'DDR5'}],
+['b850-tom','mb','MSI','MAG B850 Tomahawk WiFi',239,4,{s:'AM5',ram:'DDR5'}],
+['x870-aorus','mb','Gigabyte','X870 Aorus Elite WiFi7',309,3,{s:'AM5',ram:'DDR5'}],
+['x870e-rog','mb','ASUS','ROG Strix X870E-E Gaming WiFi',529,2,{s:'AM5',ram:'DDR5'}],
+['b760-prime','mb','ASUS','Prime B760-Plus',149,4,{s:'LGA1700',ram:'DDR5'}],
+['z790-tom','mb','MSI','MAG Z790 Tomahawk WiFi',279,3,{s:'LGA1700',ram:'DDR5'}],
+['b860-aorus','mb','Gigabyte','B860 Aorus Elite WiFi7',219,3,{s:'LGA1851',ram:'DDR5'}],
+['z890-tuf','mb','ASUS','TUF Gaming Z890-Plus WiFi',309,2,{s:'LGA1851',ram:'DDR5'}],
+['b450-r','mb','ASUS','Prime B450-Plus',59,3,{s:'AM4',ram:'DDR4'},1],
+// ---- RAM ----
+['ram-d4-16','ram','Kingston','Fury Beast 16GB DDR4 3200',55,4,{t:'DDR4',gb:16}],
+['ram-d4-32','ram','Corsair','Vengeance LPX 32GB DDR4 3600',99,4,{t:'DDR4',gb:32}],
+['ram-d5-32','ram','Kingston','Fury Beast 32GB DDR5 6000 CL30',149,5,{t:'DDR5',gb:32}],
+['ram-d5-32z','ram','G.Skill','Trident Z5 RGB 32GB DDR5 6400',189,4,{t:'DDR5',gb:32}],
+['ram-d5-48','ram','Kingston','Fury Renegade 48GB DDR5 7200',269,2,{t:'DDR5',gb:48}],
+['ram-d5-64','ram','Corsair','Vengeance RGB 64GB DDR5 6000',329,3,{t:'DDR5',gb:64}],
+// ---- SSD ----
+['nv3-1','ssd','Kingston','NV3 1TB NVMe',69,5,{tb:1}],
+['p3p-2','ssd','Crucial','P3 Plus 2TB NVMe',129,4,{tb:2}],
+['990evo-1','ssd','Samsung','990 EVO Plus 1TB',95,5,{tb:1}],
+['sn850x-2','ssd','WD','Black SN850X 2TB',169,4,{tb:2}],
+['990pro-2','ssd','Samsung','990 PRO 2TB',199,4,{tb:2}],
+['9100pro-2','ssd','Samsung','9100 PRO 2TB PCIe 5.0',279,2,{tb:2}],
+// ---- Zdroje ----
+['a650bn','psu','MSI','MAG A650BN 650W',55,4,{w:650}],
+['pp12-750','psu','be quiet!','Pure Power 12 M 750W',99,4,{w:750}],
+['rm850e','psu','Corsair','RM850e 850W',119,5,{w:850}],
+['rm1000x','psu','Corsair','RM1000x 1000W',189,3,{w:1000}],
+['vertex1200','psu','Seasonic','Vertex GX-1200 1200W',269,2,{w:1200}],
+// ---- Skrinky ----
+['ventum200','case','Endorfy','Ventum 200 Air',69,4,{}],
+['4000d','case','Corsair','4000D Airflow',99,5,{}],
+['h5flow','case','NZXT','H5 Flow (2024)',95,4,{}],
+['north','case','Fractal Design','North',139,4,{}],
+['o11evo','case','Lian Li','O11 Dynamic EVO',159,3,{}],
+['db701','case','be quiet!','Dark Base 701',199,2,{}],
+// ---- Chladiče (w = uchladí W) ----
+['ak400','cooler','DeepCool','AK400',35,5,{w:180}],
+['af36','cooler','Arctic','Freezer 36',39,4,{w:200}],
+['drp5','cooler','be quiet!','Dark Rock Pro 5',99,3,{w:270}],
+['nhd15','cooler','Noctua','NH-D15 G2',159,3,{w:280}],
+['lf3-360','cooler','Arctic','Liquid Freezer III 360',109,4,{w:300}],
+['kraken360','cooler','NZXT','Kraken 360 RGB',229,2,{w:300}],
+// ---- Myši ----
+['m185','mouse','Logitech','M185 bezdrôtová',15,5,{}],
+['g305','mouse','Logitech','G305 Lightspeed',39,5,{}],
+['rival3','mouse','SteelSeries','Rival 3',35,3,{}],
+['da-v3','mouse','Razer','DeathAdder V3',79,4,{}],
+['g502x','mouse','Logitech','G502 X Plus',149,3,{}],
+['gprox2','mouse','Logitech','G Pro X Superlight 2',149,4,{}],
+['viperv3','mouse','Razer','Viper V3 Pro',169,3,{}],
+['magicm','mouse','Apple','Magic Mouse',89,2,{}],
+// ---- Klávesnice ----
+['k120','keyboard','Logitech','K120',13,5,{}],
+['mxkeys','keyboard','Logitech','MX Keys S',119,3,{}],
+['alloyoc','keyboard','HyperX','Alloy Origins Core',89,3,{}],
+['keyk2','keyboard','Keychron','K2 V2',89,3,{}],
+['bwv4','keyboard','Razer','BlackWidow V4',169,3,{}],
+['apexpro','keyboard','SteelSeries','Apex Pro TKL',219,3,{}],
+['g915x','keyboard','Logitech','G915 X Lightspeed TKL',229,2,{}],
+// ---- Podložky ----
+['carbon500','mousepad','Genesis','Carbon 500 M',9,5,{}],
+['gigantus','mousepad','Razer','Gigantus V2 L',19,4,{}],
+['cordura','mousepad','Endorfy','Cordura Speed XL',29,3,{}],
+['g640','mousepad','Logitech','G640',35,3,{}],
+['qckxxl','mousepad','SteelSeries','QcK Heavy XXL',45,3,{}],
+// ---- Slúchadlá ----
+['tune520','headphones','JBL','Tune 520BT',45,4,{}],
+['cloud3','headphones','HyperX','Cloud III',89,4,{}],
+['nova7','headphones','SteelSeries','Arctis Nova 7',179,3,{}],
+['gprox2h','headphones','Logitech','G Pro X 2 Lightspeed',229,2,{}],
+['xm6','headphones','Sony','WH-1000XM6',449,3,{}],
+['apmax','headphones','Apple','AirPods Max',549,2,{}],
+// ---- Do uší ----
+['redmibuds6','earbuds','Xiaomi','Redmi Buds 6 Active',15,5,{}],
+['wavebeam2','earbuds','JBL','Wave Beam 2',49,4,{}],
+['budsfe','earbuds','Samsung','Galaxy Buds FE',79,3,{}],
+['ap4','earbuds','Apple','AirPods 4',139,5,{}],
+['ap4anc','earbuds','Apple','AirPods 4 s ANC',189,4,{}],
+['ap-pro3','earbuds','Apple','AirPods Pro 3',249,5,{}],
+['buds3pro','earbuds','Samsung','Galaxy Buds3 Pro',199,4,{}],
+['wf1000xm5','earbuds','Sony','WF-1000XM5',229,3,{}],
+['ap-pro2-r','earbuds','Apple','AirPods Pro 2',139,3,{},1],
+// ---- Reproduktory ----
+['z313','speakers','Logitech','Z313 2.1',39,4,{}],
+['go4','speakers','JBL','Go 4',45,4,{}],
+['flip7','speakers','JBL','Flip 7',139,4,{}],
+['charge6','speakers','JBL','Charge 6',189,3,{}],
+['emberton3','speakers','Marshall','Emberton III',169,3,{}],
+['r1280db','speakers','Edifier','R1280DB',129,3,{}],
+['g560','speakers','Logitech','G560 RGB',189,2,{}],
+// ---- Monitory ----
+['24g4x','monitor','AOC','24G4X 24" FHD 180Hz',139,5,{hz:180}],
+['g5-27','monitor','Samsung','Odyssey G5 27" QHD 180Hz',229,4,{hz:180}],
+['274qrf','monitor','MSI','MAG 274QRF QD E2 27" QHD 180Hz',269,4,{hz:180}],
+['s2725ds','monitor','Dell','S2725DS 27" QHD 100Hz',199,3,{hz:100}],
+['27up850','monitor','LG','27UP850N 27" 4K 60Hz',379,2,{hz:60}],
+['27gs95qe','monitor','LG','UltraGear 27GS95QE 27" OLED 240Hz',699,3,{hz:240}],
+['g6oled','monitor','Samsung','Odyssey OLED G6 27" 500Hz',899,2,{hz:500}],
+['pg32ucdm','monitor','ASUS','ROG Swift PG32UCDM 32" 4K OLED 240Hz',1199,2,{hz:240}],
+['p2419h-r','monitor','Dell','P2419H 24" FHD 60Hz',69,4,{hz:60},1],
+// ---- Telefóny ----
+['ip17','phone','Apple','iPhone 17 256GB',979,5,{}],
+['ipair','phone','Apple','iPhone Air 256GB',1229,3,{}],
+['ip17pro','phone','Apple','iPhone 17 Pro 256GB',1329,5,{}],
+['ip17pm','phone','Apple','iPhone 17 Pro Max 256GB',1479,4,{}],
+['ip16e','phone','Apple','iPhone 16e 128GB',599,4,{}],
+['s25','phone','Samsung','Galaxy S25 128GB',799,4,{}],
+['s25u','phone','Samsung','Galaxy S25 Ultra 256GB',1199,4,{}],
+['zflip7','phone','Samsung','Galaxy Z Flip7 256GB',1199,3,{}],
+['fold7','phone','Samsung','Galaxy Z Fold7 256GB',1999,2,{}],
+['a56','phone','Samsung','Galaxy A56 5G 128GB',399,5,{}],
+['a16','phone','Samsung','Galaxy A16 128GB',169,5,{}],
+['x15tpro','phone','Xiaomi','15T Pro 512GB',799,3,{}],
+['rn14pro','phone','Xiaomi','Redmi Note 14 Pro 5G',329,5,{}],
+['pixel10pro','phone','Google','Pixel 10 Pro 128GB',1099,2,{}],
+['ip14-r','phone','Apple','iPhone 14 128GB',429,5,{},1],
+['ip13-r','phone','Apple','iPhone 13 128GB',339,5,{},1],
+['s23-r','phone','Samsung','Galaxy S23 128GB',379,4,{},1],
+// ---- Tablety ----
+['ipad11','tablet','Apple','iPad 11 (A16) 128GB',379,5,{}],
+['ipadair','tablet','Apple','iPad Air 11" M3 128GB',649,3,{}],
+['ipadpro','tablet','Apple','iPad Pro 11" M5 256GB',1199,2,{}],
+['tabs10fe','tablet','Samsung','Galaxy Tab S10 FE',449,3,{}],
+['xpad7','tablet','Xiaomi','Pad 7 128GB',349,4,{}],
+// ---- Hodinky ----
+['aw11','watch','Apple','Watch Series 11 42mm',449,4,{}],
+['awse3','watch','Apple','Watch SE 3 40mm',269,4,{}],
+['gw8','watch','Samsung','Galaxy Watch8 40mm',329,3,{}],
+['fr265','watch','Garmin','Forerunner 265',349,3,{}],
+['band10','watch','Xiaomi','Smart Band 10',45,5,{}],
+// ---- Notebooky ----
+['ideapad3','laptop','Lenovo','IdeaPad Slim 3 15" Ryzen 5',529,5,{}],
+['omnibook5','laptop','HP','OmniBook 5 14"',699,3,{}],
+['mba-m4','laptop','Apple','MacBook Air 13" M4 16/256GB',1099,5,{}],
+['mbp-m5','laptop','Apple','MacBook Pro 14" M5 16/512GB',1899,3,{}],
+['nitrov15','laptop','Acer','Nitro V 15 RTX 5050',899,4,{}],
+['tufa15','laptop','ASUS','TUF Gaming A15 RTX 5060',1199,4,{}],
+['legion5','laptop','Lenovo','Legion Pro 5 RTX 5070',1699,3,{}],
+['strixg16','laptop','ASUS','ROG Strix G16 RTX 5070 Ti',2199,2,{}],
+['t14-r','laptop','Lenovo','ThinkPad T14 Gen 2',349,4,{},1],
+['mba-m1-r','laptop','Apple','MacBook Air 13" M1 8/256GB',549,4,{},1],
+// ---- Konzoly ----
+['ps5d','console','Sony','PlayStation 5 Slim Digital',499,5,{}],
+['ps5','console','Sony','PlayStation 5 Slim s mechanikou',549,5,{}],
+['ps5pro','console','Sony','PlayStation 5 Pro',799,3,{}],
+['xss','console','Microsoft','Xbox Series S 512GB',399,3,{}],
+['xsx','console','Microsoft','Xbox Series X 1TB',599,3,{}],
+['sw2','console','Nintendo','Switch 2',469,5,{}],
+['sw2mk','console','Nintendo','Switch 2 + Mario Kart World',509,5,{}],
+['swoled','console','Nintendo','Switch OLED',319,3,{}],
+['quest3s','console','Meta','Quest 3S 128GB (VR)',329,3,{}],
+['ps4-r','console','Sony','PlayStation 4 Slim 500GB',169,4,{},1],
+['xone-r','console','Microsoft','Xbox One S 1TB',129,3,{},1],
+// ---- Ovládače ----
+['ds-white','controller','Sony','DualSense biely',69,5,{}],
+['ds-red','controller','Sony','DualSense Cosmic Red',74,4,{}],
+['ds-black','controller','Sony','DualSense Midnight Black',74,4,{}],
+['ds-edge','controller','Sony','DualSense Edge',219,2,{}],
+['xbc','controller','Microsoft','Xbox Wireless Controller Carbon Black',59,4,{}],
+['xbc-se','controller','Microsoft','Xbox Wireless Controller – Special Edition',69,3,{}],
+['xelite2','controller','Microsoft','Xbox Elite Series 2',169,2,{}],
+['sw2pro','controller','Nintendo','Switch 2 Pro Controller',84,4,{}],
+['joycon2','controller','Nintendo','Joy-Con 2 (pár)',89,3,{}],
+// ---- Joysticky / volanty ----
+['ext3d','joystick','Logitech','Extreme 3D Pro',39,3,{}],
+['hotas4','joystick','Thrustmaster','T.Flight HOTAS 4',79,3,{}],
+['g29','joystick','Logitech','G29 Driving Force + pedále',249,3,{}],
+['g923','joystick','Logitech','G923 TrueForce',299,2,{}],
+['t248','joystick','Thrustmaster','T248',349,2,{}],
+// ---- Hry ----
+['fc26','game','EA','EA Sports FC 26 (PS5)',69,5,{}],
+['fc26x','game','EA','EA Sports FC 26 (Xbox)',69,3,{}],
+['bo7','game','Activision','Call of Duty: Black Ops 7 (PS5)',79,4,{}],
+['bf6','game','EA','Battlefield 6 (PS5)',69,4,{}],
+['yotei','game','Sony','Ghost of Yōtei (PS5)',79,4,{}],
+['nba2k26','game','2K','NBA 2K26 (PS5)',69,3,{}],
+['mkworld','game','Nintendo','Mario Kart World (Switch 2)',79,5,{}],
+['dkbananza','game','Nintendo','Donkey Kong Bananza (Switch 2)',69,4,{}],
+['pkmnza','game','Nintendo','Pokémon Legends: Z-A (Switch 2)',69,4,{}],
+['fh5','game','Microsoft','Forza Horizon 5 (PS5)',49,3,{}],
+['minecraft','game','Mojang','Minecraft (Switch)',29,4,{}],
+// ---- TV ----
+['xtva43','tv','Xiaomi','TV A 43" 2025',229,5,{}],
+['ph50','tv','Philips','50PUS8009 Ambilight 50"',449,4,{}],
+['sq70d','tv','Samsung','QE55Q70D QLED 55"',649,4,{}],
+['tcl55c7k','tv','TCL','55C7K QD-Mini LED 55"',699,3,{}],
+['lgc5','tv','LG','OLED55C5 55"',1299,3,{}],
+['bravia7','tv','Sony','Bravia 7 65"',1499,2,{}],
+['s95d','tv','Samsung','QE65S95D OLED 65"',2499,1,{}],
+['lgg5','tv','LG','OLED65G5 65"',2799,1,{}],
+// ---- Spotrebiče ----
+['sonicare','appliance','Philips','Sonicare 3100',45,4,{}],
+['airfryer','appliance','Philips','Airfryer 3000 XL',99,5,{}],
+['vertuo','appliance','Nespresso','Vertuo Pop',99,4,{}],
+['magnifica','appliance',"De'Longhi",'Magnifica S ECAM 22.110',299,4,{}],
+['roborock','appliance','Roborock','Q7 Max robotický vysávač',299,3,{}],
+['v15','appliance','Dyson','V15 Detect',649,2,{}],
+// ---- Softvér ----
+['eset','software','ESET','HOME Security Essential (1 rok)',39,5,{}],
+['bitdef','software','Bitdefender','Total Security (1 rok)',49,3,{}],
+['m365p','software','Microsoft','365 Personal (1 rok)',99,4,{}],
+['m365f','software','Microsoft','365 Family (1 rok)',129,4,{}],
+['win11h','software','Microsoft','Windows 11 Home (OEM)',119,5,{}],
+['office24','software','Microsoft','Office Home 2024',149,3,{}],
+['win11p','software','Microsoft','Windows 11 Pro (OEM)',199,4,{}],
+];
+const P={};
+RAW.forEach(a=>{P[a[0]]={id:a[0],cat:a[1],brand:a[2],name:a[3],price:a[4],pop:a[5],x:a[6]||{},r:!!a[7]}});
+
+const SUPPLIERS=[
+ {id:'computech',n:'CompuTech Distribúcia',ico:'🧠',d:'PC komponenty – procesory, grafiky, dosky, RAM, SSD, zdroje, skrinky',cats:['cpu','gpu','mb','ram','ssd','psu','case','cooler'],f:.81,lvl:1,ship:[180,300]},
+ {id:'peripro',n:'PeriPro Veľkoobchod',ico:'🖱️',d:'Periférie – myši, klávesnice, podložky, slúchadlá, reproduktory, monitory',cats:['mouse','keyboard','mousepad','headphones','speakers','monitor'],f:.77,lvl:1,ship:[180,280]},
+ {id:'softlic',n:'SoftLicencie.sk',ico:'📀',d:'Softvér a licencie – Windows, Office, antivírusy (rýchle digitálne doručenie)',cats:['software'],f:.70,lvl:1,ship:[50,110]},
+ {id:'gamehub',n:'GameHub Wholesale',ico:'🕹️',d:'Konzoly, ovládače, volanty, joysticky a hry',cats:['console','controller','joystick','game'],f:.82,lvl:2,ship:[200,300]},
+ {id:'mobil',n:'MobilCentrum B2B',ico:'📱',d:'Telefóny, tablety, hodinky a bezdrôtové slúchadlá',cats:['phone','tablet','watch','earbuds'],f:.84,lvl:2,ship:[200,300]},
+ {id:'recyklo',n:'ReCyklo Repas',ico:'♻️',d:'Repasovaný tovar s 12-mesačnou zárukou – nižšia cena, vyššia marža',cats:'ref',f:.66,lvl:3,ship:[220,320]},
+ {id:'elektrodom',n:'ElektroDom Distribúcia',ico:'📺',d:'Televízory a malé spotrebiče do domácnosti',cats:['tv','appliance'],f:.80,lvl:4,ship:[240,320]},
+ {id:'notebook',n:'NotebookPlus',ico:'💻',d:'Notebooky – kancelárske, herné aj MacBooky',cats:['laptop'],f:.85,lvl:5,ship:[220,300]},
+];
+
+const SHOPS=[
+ {n:'Malá predajňa',m2:25,cost:0,rent:30,traffic:1,types:12,shelf:6,staff:2,ico:'🏪'},
+ {n:'Predajňa v centre mesta',m2:70,cost:9000,rent:80,traffic:1.9,types:30,shelf:10,staff:5,ico:'🏬'},
+ {n:'Priestor v obchodnom centre',m2:180,cost:38000,rent:190,traffic:3.2,types:80,shelf:16,staff:10,ico:'🏢'},
+ {n:'Megastore',m2:450,cost:160000,rent:450,traffic:5.5,types:400,shelf:30,staff:25,ico:'🏙️'},
+];
+
+const PKGS=[
+ {id:'basic',n:'Basic',fee:15,setup:199,limit:10,mult:1,lvl:3,feat:['Až 10 produktov','Hotová šablóna','Platba kartou a dobierkou']},
+ {id:'standard',n:'Standard',fee:39,setup:499,limit:40,mult:1.2,lvl:5,feat:['Až 40 produktov','Vlastná doména .sk','Dopyt +20 %']},
+ {id:'pro',n:'Pro',fee:89,setup:1490,limit:150,mult:1.5,lvl:8,feat:['Až 150 produktov','Napojenie na porovnávače cien','Dopyt +50 %']},
+ {id:'business',n:'Business',fee:199,setup:3990,limit:9999,mult:2,lvl:12,feat:['Neobmedzene produktov','Prioritná podpora a SEO','Dopyt +100 %']},
+];
+
+const ROLES={
+ predavac:{n:'Predavač',ico:'🧑‍💼',wage:55,d:'Obsluhuje zákazníkov v predajni namiesto teba. Lepší predavač = viac predaných kusov.'},
+ dokladac:{n:'Dokladač tovaru',ico:'🛒',wage:48,d:'Automaticky dopĺňa regály v predajni zo skladu.'},
+ skladnik:{n:'Skladník / expedient',ico:'📦',wage:58,d:'Balí a odosiela objednávky z e-shopu.',req:'eshop'},
+ uctovnik:{n:'Účtovník',ico:'🧮',wage:95,d:'Sám podáva daňové priznania a vďaka optimalizácii znižuje daň o 12 %.',max:1},
+ marketer:{n:'Marketér',ico:'📣',wage:85,d:'Zvyšuje dopyt v predajni aj na e-shope (+15 % a viac podľa hviezdičiek).',max:3},
+ technik:{n:'PC technik',ico:'🔧',wage:75,d:'Skladá počítače 3× rýchlejšie a zvyšuje hodnotu zostavy o 5 %.',max:2},
+};
+
+const CAMPAIGNS=[
+ {id:'letaky',n:'Letáky v okolí',ico:'📰',cost:120,dur:1,shop:1.35,eshop:1,d:'Lacná reklama pre predajňu.'},
+ {id:'fb',n:'Facebook a Instagram',ico:'📱',cost:450,dur:2,shop:1.3,eshop:1.5,d:'Sociálne siete – oslovíš mladších zákazníkov.'},
+ {id:'google',n:'Google Ads',ico:'🔎',cost:900,dur:2,shop:1.1,eshop:1.9,d:'Ideálne pre e-shop.',req:'eshop'},
+ {id:'tiktok',n:'TikTok influencer',ico:'🎬',cost:2200,dur:3,shop:1.6,eshop:1.8,d:'Video recenzia od známeho tiktokera.'},
+ {id:'billboard',n:'Billboard pri ceste',ico:'🪧',cost:3500,dur:5,shop:1.8,eshop:1.2,d:'Dlhodobá viditeľnosť v meste.'},
+ {id:'tv',n:'TV spot',ico:'📺',cost:12000,dur:4,shop:2.5,eshop:2.5,d:'Celoslovenská kampaň.'},
+];
+
+const EVENTS=[
+ {id:'bf',n:'Black Friday',ico:'🛍️',d:'Ľudia nakupujú ako divý – dopyt všade +80 %',all:1.8,dur:1},
+ {id:'gpu',n:'Nedostatok grafických kariet',ico:'🎴',d:'GPU u dodávateľov drahšie o 20 %, dopyt po nich +40 %',cat:{gpu:1.4},buy:{gpu:1.2},dur:2},
+ {id:'newgame',n:'Vyšla očakávaná hra',ico:'💿',d:'Dopyt po hrách +70 %, po konzolách a ovládačoch +35 %',cat:{game:1.7,console:1.35,controller:1.35},dur:2},
+ {id:'heat',n:'Horúčavy',ico:'🥵',d:'Ľudia sedia doma – predajňa −20 %, e-shop +25 %',shop:.8,eshop:1.25,dur:1},
+ {id:'school',n:'Návrat do škôl',ico:'🎒',d:'Notebooky, tablety a periférie +50 %',cat:{laptop:1.5,tablet:1.5,mouse:1.3,keyboard:1.3,headphones:1.3},dur:2},
+ {id:'apple',n:'Apple predstavil novinky',ico:'🍏',d:'Dopyt po produktoch Apple +60 %',brand:{Apple:1.6},dur:2},
+ {id:'sale',n:'Výpredaj u dodávateľov',ico:'🏷️',d:'Všetci dodávatelia zlacňujú o 10 %',buyAll:.9,dur:1},
+ {id:'christmas',n:'Predvianočná nákupná horúčka',ico:'🎄',d:'Dopyt +50 %, konzoly a slúchadlá ešte viac',all:1.5,cat:{console:1.3,earbuds:1.3,headphones:1.2},dur:2},
+];
+
+const MISSIONS=[
+ {id:'buy1',n:'Objednaj prvý tovar od dodávateľa',r:100,c:s=>s.stats.purchases>=1},
+ {id:'sell5',n:'Predaj 5 produktov',r:150,c:s=>s.stats.sold>=5},
+ {id:'lvl2',n:'Dosiahni level 2',r:250,c:s=>s.level>=2},
+ {id:'hire',n:'Zamestnaj prvého zamestnanca',r:300,c:s=>s.staff.length>=1},
+ {id:'sell50',n:'Predaj 50 produktov',r:500,c:s=>s.stats.sold>=50},
+ {id:'pc1',n:'Zlož a predaj prvý počítač',r:600,c:s=>s.stats.pcSold>=1},
+ {id:'eshop',n:'Spusti vlastný e-shop',r:500,c:s=>!!s.eshop},
+ {id:'orders20',n:'Vybav 20 objednávok z e-shopu',r:900,c:s=>s.stats.ordersDone>=20},
+ {id:'shop2',n:'Presťahuj sa do väčšej predajne',r:1200,c:s=>s.shopLvl>=1},
+ {id:'cash50k',n:'Maj na účte 50 000 €',r:2500,c:s=>s.cash>=50000},
+ {id:'lvl10',n:'Dosiahni level 10',r:5000,c:s=>s.level>=10},
+ {id:'rev250k',n:'Dosiahni celkové tržby 250 000 €',r:10000,c:s=>s.stats.revenue>=250000},
+];
+
+const NAMES_M=['Martin','Peter','Tomáš','Jakub','Lukáš','Michal','Marek','Filip','Adam','Patrik','Matej','Samuel','Juraj','Dominik','Roman','Ján','Erik','Richard'];
+const NAMES_F=['Lucia','Zuzana','Katarína','Simona','Veronika','Natália','Michaela','Kristína','Barbora','Ivana','Petra','Nikola','Tereza','Monika','Laura','Viktória'];
+const SURN=[['Horváth','Horváthová'],['Kováč','Kováčová'],['Varga','Vargová'],['Tóth','Tóthová'],['Nagy','Nagyová'],['Baláž','Balážová'],['Szabó','Szabóová'],['Molnár','Molnárová'],['Lukáč','Lukáčová'],['Novák','Nováková'],['Kollár','Kollárová'],['Hudák','Hudáková'],['Oravec','Oravcová'],['Kráľ','Kráľová'],['Šimko','Šimková'],['Polák','Poláková']];
+const CITIES=['Bratislava','Košice','Prešov','Žilina','Nitra','Banská Bystrica','Trnava','Trenčín','Martin','Poprad','Michalovce','Zvolen','Humenné','Piešťany','Levice','Lučenec','Spišská Nová Ves','Bardejov','Vranov n/T.','Komárno'];
+const CUSTOMERS=['🧑','👩','👨','🧔','👱‍♀️','👩‍🦰','🧑‍🦱','👴','👵','🧑‍🎓','👨‍💻','👩‍💻'];
+const INDUSTRIES=[
+ {id:'elektro',n:'Elektronika',ico:'💻',d:'Počítače, komponenty, telefóny, konzoly, TV a príslušenstvo.',on:true},
+ {id:'moda',n:'Móda a oblečenie',ico:'👕',d:'Čoskoro'},
+ {id:'potraviny',n:'Potraviny',ico:'🥖',d:'Čoskoro'},
+ {id:'auto',n:'Autodiely',ico:'🚗',d:'Čoskoro'},
+ {id:'nabytok',n:'Nábytok',ico:'🛋️',d:'Čoskoro'},
+ {id:'sport',n:'Šport',ico:'⚽',d:'Čoskoro'},
+];
+
+'use strict';
+// ================== ZÁKLAD ==================
+const SAVE_KEY='techimperium_save_v1';
+const VERSION='0.1.0';
+const DAY=180;          // 1 herný deň = 3 minúty reálneho času
+const ORDER_DL=300;     // na vybavenie objednávky máš 5 minút
+const PATIENCE=45;      // zákazník pri pokladni čaká 45 s
+const QUEUE_MAX=8;
+const EXP_CATS=new Set(['Nájom','Mzdy','E-shop','Doprava','Marketing','Investície','Pokuty','Nábor','Úroky']);
+
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rint=(a,b)=>Math.floor(rnd(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const r2=n=>Math.round(n*100)/100;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NF2=new Intl.NumberFormat('sk-SK',{minimumFractionDigits:2,maximumFractionDigits:2});
+const NF0=new Intl.NumberFormat('sk-SK',{maximumFractionDigits:0});
+const eur=(n,d)=>{if(Math.abs(n)<.005)n=0;if(d===undefined)d=Math.abs(n)>=10000?0:2;return (d?NF2:NF0).format(n)+' €'};
+const num=n=>NF0.format(n);
+const mmss=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const pct=n=>(n>=0?'+':'')+Math.round(n*100)+' %';
+
+let S=null;               // stav hry (ukladá sa)
+const U={view:'dash',sup:null,cart:{},cat:'all',q:'',icat:'all',iq:'',isort:'name',pc:{},accTab:'sum',seenCust:new Set(),wiz:null,startMode:'home',newInd:'elektro'};
+let dirtyFlag=false,lastSave=0,toastGate={},lastCashSfx=0,navSig='';
+
+// ================== STAV ==================
+function dayStats(){return {rev:0,revShop:0,revEshop:0,cogs:0,exp:0,sales:0,orders:0}}
+function newState(company,city){
+  return {v:1,company,city,industry:'elektro',created:Date.now(),savedAt:Date.now(),
+    cash:6000,xp:0,level:1,rating:3,day:1,dayT:0,T:0,
+    inv:{},custom:{},shopLvl:0,queue:[],eshop:null,orders:[],shipments:[],builds:[],
+    staff:[],cands:[],candDay:0,ledger:[],days:[],cur:dayStats(),
+    stats:{sold:0,revenue:0,profit:0,cogs:0,exp:0,tax:0,purchases:0,ordersDone:0,ordersLost:0,served:0,lost:0,pcBuilt:0,pcSold:0},
+    tax:null,events:[],camps:[],missions:{},seq:1001,
+    tok:{sell:0,pack:0,fill:0},
+    set:{sound:true,autoList:true}};
+}
+function save(){if(!S)return;try{S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));lastSave=Date.now()}catch(e){}}
+function loadSave(){
+  try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return null;const s=JSON.parse(raw);
+    const d=newState('','');
+    for(const k in d)if(s[k]===undefined)s[k]=d[k];
+    for(const k of ['stats','tok','set','cur'])s[k]=Object.assign({},d[k],s[k]);
+    return s;
+  }catch(e){return null}
+}
+const getP=id=>P[id]||(S&&S.custom[id]);
+function inv(id){return S.inv[id]||(S.inv[id]={qty:0,shelf:0,cost:0,price:getP(id).price,shop:false,eshop:false})}
+const staffOf=r=>S.staff.filter(s=>s.role===r);
+const shopCount=()=>Object.values(S.inv).filter(i=>i.shop).length;
+const eshopCount=()=>Object.values(S.inv).filter(i=>i.eshop).length;
+const shopDef=()=>SHOPS[S.shopLvl];
+const pkgDef=()=>S.eshop&&PKGS.find(p=>p.id===S.eshop.pkg);
+
+// ================== EKONOMIKA ==================
+const need=l=>Math.round(350*Math.pow(l,1.6));
+const discPct=()=>Math.min(.18,(S.level-1)*.01)+Math.max(0,S.rating-3)*.01;
+const tierF=pr=>clamp(Math.pow(120/pr,.45),.22,2.2);
+const priceF=r=>r<=1?Math.min(2.2,1+(1-r)*2.5):Math.exp(-(r-1)*6);
+function activeEvents(){return S.events.map(e=>EVENTS.find(x=>x.id===e.id)).filter(Boolean)}
+function chanMult(ch){
+  let m=.6+S.rating*.12;
+  for(const c of S.camps){const k=CAMPAIGNS.find(x=>x.id===c.id);if(k)m*=k[ch]}
+  for(const e of activeEvents()){if(e.all)m*=e.all;if(e[ch])m*=e[ch]}
+  for(const s of staffOf('marketer'))m*=1.12+.03*s.stars;
+  return m;
+}
+function prodMult(p){
+  let m=(.6+p.pop*.2)*tierF(p.price);
+  for(const e of activeEvents()){if(e.cat&&e.cat[p.cat])m*=e.cat[p.cat];if(e.brand&&e.brand[p.brand])m*=e.brand[p.brand]}
+  if(p.r)m*=1.1;
+  return m;
+}
+function supItems(sup){return Object.values(P).filter(p=>sup.cats==='ref'?p.r:(!p.r&&sup.cats.includes(p.cat)))}
+function buyPrice(p,sup,qty=1){
+  let f=sup.f*(1-discPct());
+  if(qty>=25)f*=.95;else if(qty>=10)f*=.97;
+  for(const e of activeEvents()){if(e.buyAll)f*=e.buyAll;if(e.buy&&e.buy[p.cat])f*=e.buy[p.cat]}
+  return r2(p.price*f);
+}
+function demandInfo(iv,p){
+  const f=priceF(iv.price/p.price);
+  if(f>=1.3)return {f,t:'Veľmi vysoký',c:'g',w:100};
+  if(f>=.85)return {f,t:'Dobrý',c:'g',w:70};
+  if(f>=.45)return {f,t:'Nízky',c:'w',w:40};
+  return {f,t:'Takmer žiadny',c:'b',w:12};
+}
+function specOf(p){
+  const x=p.x||{};
+  switch(p.cat){
+    case 'cpu':return `${x.s} · ${x.tdp} W · výkon ${x.perf}`;
+    case 'gpu':return `${x.vram} GB · ${x.tdp} W · výkon ${x.perf}`;
+    case 'mb':return `${x.s} · ${x.ram}`;
+    case 'ram':return `${x.t} · ${x.gb} GB`;
+    case 'ssd':return `${x.tb} TB NVMe`;
+    case 'psu':return `${x.w} W`;
+    case 'cooler':return `uchladí do ${x.w} W`;
+    case 'monitor':return `${x.hz} Hz`;
+    case 'pcbuild':return `výkon ${x.perf} · ${x.tier}`;
+    default:return CATS[p.cat].n;
+  }
+}
+const pIco=p=>CATS[p.cat]?CATS[p.cat].i:'📦';
+
+function book(cat,amt,desc){
+  amt=r2(amt);S.cash=r2(S.cash+amt);
+  S.ledger.unshift({T:S.T,day:S.day,cat,amt,desc});
+  if(S.ledger.length>300)S.ledger.length=300;
+  if(amt<0&&EXP_CATS.has(cat)){S.cur.exp+=-amt;S.stats.exp+=-amt}
+}
+function addXP(n){
+  S.xp+=n;
+  while(S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;onLevelUp()}
+}
+function onLevelUp(){
+  const un=[];
+  SUPPLIERS.forEach(s=>{if(s.lvl===S.level)un.push(s.ico+' '+s.n)});
+  PKGS.forEach(p=>{if(p.lvl===S.level)un.push('🌐 E-shop '+p.n)});
+  if(S.level===2)un.push('🔧 PC dielňa');
+  confetti();sfx('lvl');
+  toast(`<b>Level ${S.level}!</b> Zľava u dodávateľov ${Math.round(discPct()*100)} %${un.length?'<br><span class="small">Odomknuté: '+un.join(', ')+'</span>':''}`,'vi','⭐');
+  dirty();
+}
+function doSale(pid,qty,price,cost,ch){
+  const p=getP(pid),rev=r2(price*qty),cogs=r2(cost*qty);
+  book(ch==='shop'?'Tržby – predajňa':'Tržby – e-shop',rev,`${qty}× ${p.name}`);
+  S.cur.rev+=rev;S.cur[ch==='shop'?'revShop':'revEshop']+=rev;S.cur.cogs+=cogs;S.cur.sales+=qty;
+  S.stats.sold+=qty;S.stats.revenue+=rev;S.stats.cogs+=cogs;S.stats.profit+=rev-cogs;
+  if(p.cat==='pcbuild')S.stats.pcSold+=qty;
+  addXP(Math.max(1,Math.round((rev-cogs)*.8))+2);
+  floatCash(rev);
+  if(Date.now()-lastCashSfx>1200){sfx('cash');lastCashSfx=Date.now()}
+}
+
+// ================== SIMULÁCIA ==================
+let lastTick=performance.now();
+function loop(){
+  const now=performance.now();let dt=(now-lastTick)/1000;lastTick=now;
+  if(!S)return;dt=Math.min(dt,5);
+  tick(dt);
+}
+function tick(dt){
+  S.T+=dt;S.dayT+=dt;
+  const now=Date.now();
+  for(let i=S.shipments.length-1;i>=0;i--)if(now>=S.shipments[i].eta){const sh=S.shipments.splice(i,1)[0];arrive(sh)}
+  for(let i=S.builds.length-1;i>=0;i--)if(S.T>=S.builds[i].end){const b=S.builds.splice(i,1)[0];finishBuild(b)}
+  simShop(dt);simEshop(dt);simStaff(dt);
+  const before=S.camps.length;S.camps=S.camps.filter(c=>c.until>S.T);if(S.camps.length!==before){toast('Jedna z reklamných kampaní skončila.','', '📣');dirty()}
+  if(S.dayT>=DAY){S.dayT-=DAY;endDay()}
+  checkMissions();
+  updateTop();updateLive();updateNav();
+  if(dirtyFlag)tryRender();
+  if(Date.now()-lastSave>5000)save();
+}
+function arrive(sh){
+  for(const it of sh.items){
+    const iv=inv(it.id),tot=iv.qty+iv.shelf;
+    iv.cost=r2(tot+it.qty>0?(iv.cost*tot+it.cost*it.qty)/(tot+it.qty):it.cost);
+    iv.qty+=it.qty;
+    if(S.set.autoList&&!iv.shop&&shopCount()<shopDef().types)iv.shop=true;
+  }
+  const sup=SUPPLIERS.find(s=>s.id===sh.sup);
+  toast(`Zásielka od <b>${sup?sup.n:'dodávateľa'}</b> dorazila (${sh.items.reduce((a,b)=>a+b.qty,0)} ks)`,'ok','🚚');
+  sfx('order');dirty();
+}
+function simShop(dt){
+  const sh=shopDef();
+  const mean=12/(sh.traffic*chanMult('shop'));
+  if(Math.random()<dt/mean)spawnCustomer();
+  for(let i=S.queue.length-1;i>=0;i--){
+    const c=S.queue[i];
+    if(S.T>c.until){S.queue.splice(i,1);inv(c.pid).shelf+=1;S.rating=clamp(S.rating-.03,1,5);S.stats.lost++;
+      toastT('lost','Zákazník odišiel naštvaný – nikto ho neobslúžil.','warn','😠');dirty()}
+  }
+}
+function sellerBonus(){return Math.min(.15,staffOf('predavac').reduce((a,s)=>a+.02+.015*(s.stars-1),0))}
+function spawnCustomer(){
+  const list=Object.entries(S.inv).filter(([,i])=>i.shop&&i.shelf>0);
+  if(!list.length){
+    if(Object.values(S.inv).some(i=>i.shop)){S.stats.lost++;toastT('empty','Do predajne prišiel zákazník, ale regály sú prázdne!','warn','🫙')}
+    return;
+  }
+  let tot=0;const w=list.map(([id])=>{const v=prodMult(getP(id));tot+=v;return v});
+  let x=Math.random()*tot,k=0;for(;k<w.length-1;k++){x-=w[k];if(x<=0)break}
+  const [pid,iv]=list[k],p=getP(pid),r=iv.price/p.price;
+  const ch=Math.min(.97,priceF(r)*.88+sellerBonus());
+  if(Math.random()>ch){if(r>1.08)toastT('pricey',`Zákazníkovi sa zdal <b>${esc(p.name)}</b> drahý (${eur(iv.price)}).`,'warn','💸');return}
+  if(S.queue.length>=QUEUE_MAX){S.stats.lost++;toastT('qfull','Pri pokladni je plno, zákazník odišiel.','warn','🚶');return}
+  iv.shelf--;
+  S.queue.push({id:S.seq++,pid,price:iv.price,cost:iv.cost,ico:pick(CUSTOMERS),until:S.T+PATIENCE});
+  if(!staffOf('predavac').length){sfx('bell');toastT('cust','Pri pokladni čaká zákazník!','', '🛎️',12)}
+  dirty();
+}
+function serveCustomer(id,auto){
+  const i=S.queue.findIndex(c=>c.id===id);if(i<0)return;
+  const c=S.queue.splice(i,1)[0];
+  doSale(c.pid,1,c.price,c.cost,'shop');
+  S.stats.served++;S.rating=clamp(S.rating+.006,1,5);
+  dirty();
+}
+function simEshop(dt){
+  if(!S.eshop)return;
+  const pk=pkgDef(),cm=chanMult('eshop')*pk.mult;
+  for(const [id,iv] of Object.entries(S.inv)){
+    if(!iv.eshop||iv.qty<=0)continue;
+    const p=getP(id);
+    const rate=prodMult(p)*priceF(iv.price/p.price)*cm/210;
+    if(Math.random()<dt*rate)newOrder(id,iv,p);
+  }
+  for(let i=S.orders.length-1;i>=0;i--){
+    const o=S.orders[i];
+    if(S.T>o.dl){S.orders.splice(i,1);inv(o.pid).qty+=o.qty;S.rating=clamp(S.rating-.06,1,5);S.stats.ordersLost++;
+      toast(`Objednávka #${o.id} bola zrušená – nestihol si ju odoslať.`,'bad','❌');sfx('bad');dirty()}
+  }
+}
+function newOrder(id,iv,p){
+  const q=(iv.price<80&&iv.qty>=2&&Math.random()<.2)?2:1;
+  iv.qty-=q;
+  const m=Math.random()<.5,sn=pick(SURN);
+  const o={id:S.seq++,pid:id,qty:q,price:iv.price,cost:iv.cost,name:(m?pick(NAMES_M)+' '+sn[0]:pick(NAMES_F)+' '+sn[1]),city:pick(CITIES),T:S.T,dl:S.T+ORDER_DL};
+  S.orders.push(o);S.cur.orders++;
+  toast(`Nová objednávka <b>#${o.id}</b> – ${q}× ${esc(p.name)} (${o.city})`,'vi','🛒');sfx('order');dirty();
+}
+function shipOrder(id,auto){
+  const i=S.orders.findIndex(o=>o.id===id);if(i<0)return;
+  const o=S.orders.splice(i,1)[0];
+  book('Doprava',-3.9,`Kuriér – objednávka #${o.id}`);
+  doSale(o.pid,o.qty,o.price,o.cost,'eshop');
+  S.stats.ordersDone++;S.rating=clamp(S.rating+.01,1,5);addXP(5);
+  if(auto)toastT('auto',`Skladník odoslal objednávku #${o.id}`,'ok','📦',6);
+  dirty();
+}
+function simStaff(dt){
+  const pr=staffOf('predavac');
+  if(pr.length){
+    S.tok.sell=Math.min(pr.length,S.tok.sell+dt*pr.reduce((a,s)=>a+.08+.01*s.stars,0));
+    while(S.tok.sell>=1&&S.queue.length){S.tok.sell--;serveCustomer(S.queue[0].id,true)}
+  }
+  const dk=staffOf('dokladac');
+  if(dk.length){
+    S.tok.fill=Math.min(12,S.tok.fill+dt*dk.reduce((a,s)=>a+.35+.07*s.stars,0));
+    const max=shopDef().shelf;let moved=0;
+    while(S.tok.fill>=1){
+      let best=null,bv=2;
+      for(const iv of Object.values(S.inv))if(iv.shop&&iv.qty>0&&iv.shelf<max){const v=iv.shelf/max;if(v<bv){bv=v;best=iv}}
+      if(!best)break;best.qty--;best.shelf++;S.tok.fill--;moved++;
+    }
+    if(moved)dirty();
+  }
+  const sk=staffOf('skladnik');
+  if(sk.length&&S.eshop){
+    S.tok.pack=Math.min(sk.length*2,S.tok.pack+dt*sk.reduce((a,s)=>a+.04+.008*s.stars,0));
+    while(S.tok.pack>=1&&S.orders.length){S.tok.pack--;shipOrder(S.orders[0].id,true)}
+  }
+}
+function endDay(){
+  const sh=shopDef();
+  book('Nájom',-sh.rent,`Nájom – ${sh.n}`);
+  const w=S.staff.reduce((a,s)=>a+s.wage,0);
+  if(w)book('Mzdy',-w,`Mzdy (${S.staff.length} zam.)`);
+  if(S.eshop){const pk=pkgDef();book('E-shop',-pk.fee,`Poplatok za e-shop ${pk.n}`)}
+  if(S.cash<0)book('Úroky',S.cash*.01,'Úrok z prečerpania účtu (1 %)');
+  const profit=S.cur.rev-S.cur.cogs-S.cur.exp;
+  S.days.push(Object.assign({day:S.day},S.cur));if(S.days.length>60)S.days.shift();
+  toast(`Deň ${S.day} uzavretý · tržby ${eur(S.cur.rev)} · zisk <b class="${profit>=0?'ok':'bad'}">${eur(profit)}</b>`,profit>=0?'ok':'bad','📅');
+  S.cur=dayStats();S.day++;
+  // udalosti
+  S.events=S.events.filter(e=>e.until>S.day);
+  if(!S.events.length&&S.day>2&&Math.random()<.3){
+    const e=pick(EVENTS);S.events.push({id:e.id,until:S.day+e.dur});
+    toast(`<b>${e.n}</b><br><span class="small">${e.d}</span>`,'vi',e.ico);
+  }
+  // dane – raz za 7 dní
+  if(S.tax&&S.day>S.tax.due){
+    const pen=150+Math.round(S.tax.amt*.05);
+    book('Dane',-S.tax.amt,`Daň z príjmu (týždeň ${S.tax.week}) – vymáhaná`);S.stats.tax+=S.tax.amt;
+    book('Pokuty',-pen,'Pokuta od daňového úradu za nepodanie priznania');
+    S.rating=clamp(S.rating-.15,1,5);S.tax=null;
+    toast(`Daňový úrad ti strhol daň aj pokutu ${eur(pen)}!`,'bad','🏛️');sfx('bad');
+  }
+  if((S.day-1)%7===0){
+    const wk=S.days.slice(-7);const pr=wk.reduce((a,d)=>a+d.rev-d.cogs-d.exp,0);
+    const rate=S.stats.revenue<=100000?.10:.21;
+    let tax=Math.round(Math.max(0,pr)*rate);
+    const week=(S.day-1)/7;
+    if(tax>0){
+      if(staffOf('uctovnik').length){tax=Math.round(tax*.88);book('Dane',-tax,`Daň z príjmu (týždeň ${week}) – podal účtovník`);S.stats.tax+=tax;toast(`Účtovník podal priznanie a zaplatil daň ${eur(tax)}.`,'','🧮')}
+      else{S.tax={amt:tax,due:S.day+2,week,profit:pr,rate};toast(`Podaj daňové priznanie do konca dňa ${S.day+2} (daň ${eur(tax)}).`,'warn','🏛️')}
+    }
+  }
+  if(S.day>=S.candDay){genCands();S.candDay=S.day+2}
+  if(S.cash<-15000){save();bankrupt();return}
+  if(S.cash<0)toast('Si v mínuse! Banka ti účtuje úroky. Pri −15 000 € zbankrotuješ.','bad','⚠️');
+  save();dirty();
+}
+function checkMissions(){
+  for(const m of MISSIONS){if(!S.missions[m.id]&&m.c(S)){S.missions[m.id]='done';toast(`Úloha splnená: <b>${m.n}</b> – vyzdvihni si odmenu!`,'ok','🏆');dirty()}}
+}
+
+// ================== AKCIE ==================
+function genCands(){
+  const roles=Object.keys(ROLES).filter(r=>!ROLES[r].req||S.eshop);
+  S.cands=[];
+  for(let i=0;i<6;i++){
+    const role=i<roles.length?roles[i]:pick(roles),m=Math.random()<.55,sn=pick(SURN);
+    const stars=clamp(Math.round(rnd(.6,5.2)),1,5),age=rint(19,58);
+    S.cands.push({id:S.seq++,role,name:(m?pick(NAMES_M)+' '+sn[0]:pick(NAMES_F)+' '+sn[1]),stars,age,exp:Math.max(0,Math.min(age-19,rint(0,stars*4))),wage:Math.round(ROLES[role].wage*(.75+stars*.12))});
+  }
+}
+function finishBuild(b){
+  const iv=inv(b.pid),tot=iv.qty+iv.shelf;
+  iv.cost=r2(tot>0?(iv.cost*tot+b.cost)/(tot+1):b.cost);
+  iv.qty+=1;if(S.set.autoList&&!iv.shop&&shopCount()<shopDef().types)iv.shop=true;
+  S.stats.pcBuilt++;
+  toast(`Počítač je zložený: <b>${esc(getP(b.pid).name)}</b>`,'ok','🖥️');sfx('lvl');dirty();
+}
+function bankrupt(){
+  S=null;localStorage.removeItem(SAVE_KEY);
+  openModal(`<div style="text-align:center"><div style="font-size:60px">💀</div><h1>Bankrot</h1><p class="mut">Dlhy prerástli firme cez hlavu. Banka zablokovala účet a firma ide do likvidácie.</p><button class="btn p w" data-a="restart">Začať odznova</button></div>`,true);
+}
+
+// ================== UI ZÁKLAD ==================
+function dirty(){dirtyFlag=true}
+function tryRender(){
+  const a=document.activeElement;
+  if(a&&['INPUT','SELECT','TEXTAREA'].includes(a.tagName)&&$('#view').contains(a))return;
+  if(U.view==='pc'&&$('#view select:focus'))return;
+  render();
+}
+function nav(v){
+  U.view=v;if(v!=='buy')U.sup=null;
+  const el=$('#view');el.classList.remove('anim');void el.offsetWidth;el.classList.add('anim');
+  render();window.scrollTo(0,0);
+  setTimeout(()=>el.classList.remove('anim'),700);
+}
+const VIEWS={dash:viewDash,buy:viewBuy,inv:viewInv,shop:viewShop,eshop:viewEshop,pc:viewPC,staff:viewStaff,mkt:viewMkt,acc:viewAcc,set:viewSet,more:viewMore};
+function render(){
+  if(!S)return;dirtyFlag=false;
+  $('#view').innerHTML=(VIEWS[U.view]||viewDash)();
+  afterRender();updateTop();updateLive();updateNav(true);
+}
+function afterRender(){
+  const c=$('#chart');if(c)drawChart(c);
+  const c2=$('#chart2');if(c2)drawChart(c2,30);
+  S.queue.forEach(c=>U.seenCust.add(c.id));
+}
+const NAV=[
+  {id:'dash',n:'Prehľad',i:'📊'},{id:'buy',n:'Nákup',i:'🚚'},{id:'inv',n:'Sklad',i:'📦'},{id:'shop',n:'Predajňa',i:'🏪'},
+  {id:'eshop',n:'E-shop',i:'🌐'},{id:'pc',n:'PC dielňa',i:'🔧'},{id:'staff',n:'Zamestnanci',i:'👥'},{id:'mkt',n:'Marketing',i:'📣'},
+  {id:'acc',n:'Účtovníctvo',i:'🧾'},{id:'set',n:'Nastavenia',i:'⚙️'}];
+function badges(){
+  const b={shop:staffOf('predavac').length?0:S.queue.length,eshop:S.orders.length,acc:S.tax?1:0,
+    dash:MISSIONS.filter(m=>S.missions[m.id]==='done').length,buy:0,staff:0};
+  b.more=(b.acc||0);
+  return b;
+}
+function updateNav(force){
+  const b=badges(),sig=JSON.stringify(b)+U.view;
+  if(!force&&sig===navSig)return;navSig=sig;
+  const bd=n=>n?`<span class="badge">${n}</span>`:'';
+  $('#side').innerHTML=`<div class="logo"><div class="lg">⚡</div><div>TechImpérium<small>Podnikateľský simulátor</small></div></div>`+
+    NAV.map(n=>`<button class="navi ${U.view===n.id?'on':''}" data-a="nav" data-v="${n.id}"><span class="ni">${n.i}</span>${n.n}${bd(b[n.id])}</button>`).join('')+
+    `<div style="margin-top:auto" class="tiny mut">v${VERSION} · ukladá sa automaticky</div>`;
+  const mob=['dash','buy','inv','shop','eshop'];
+  const moreOn=!mob.includes(U.view);
+  $('#bnav').innerHTML=mob.map(id=>{const n=NAV.find(x=>x.id===id);return `<button class="${U.view===id?'on':''}" data-a="nav" data-v="${id}"><span class="ni">${n.i}</span>${n.n}${bd(b[id])}</button>`}).join('')+
+    `<button class="${moreOn?'on':''}" data-a="nav" data-v="more"><span class="ni">☰</span>Viac${bd(b.more)}</button>`;
+}
+function starsHTML(r){const f=Math.round(r);return `<span class="stars">${'★'.repeat(f)}<span class="e">${'★'.repeat(5-f)}</span></span>`}
+function clockStr(){const m=8*60+Math.floor(S.dayT/DAY*12*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function updateTop(){
+  if(!S)return;
+  const pctXP=Math.min(100,S.xp/need(S.level)*100);
+  $('#top').innerHTML=`<div class="co">${esc(S.company)}<small>${starsHTML(S.rating)} ${S.rating.toFixed(2)}</small></div>
+  <div class="tb-sp"></div>
+  <div class="clock"><b>Deň ${S.day}</b>${clockStr()}</div>
+  <div class="lvl" title="Level"><div class="lb">${S.level}</div><div class="lx"><div>Level ${S.level}</div><div class="bar"><i style="width:${pctXP}%"></i></div></div></div>
+  <div class="cash ${S.cash<0?'neg':''}" id="cashEl">${eur(S.cash,S.cash>=100000?0:2)}</div>`;
+}
+function updateLive(){
+  for(const el of $$('[data-cd]')){const u=+el.dataset.cd,tot=+el.dataset.tot,left=u-S.T;
+    const t=el.querySelector('.t');if(t)t.textContent=mmss(left);
+    const b=el.querySelector('.bar>i');if(b){b.style.width=clamp(left/tot*100,0,100)+'%';el.querySelector('.bar').className='bar '+(left/tot>.5?'g':left/tot>.25?'w':'b')}}
+  const now=Date.now();
+  for(const el of $$('[data-eta]')){const eta=+el.dataset.eta,st=+el.dataset.st;
+    const t=el.querySelector('.t');if(t)t.textContent=mmss((eta-now)/1000);
+    const b=el.querySelector('.bar>i');if(b)b.style.width=clamp((now-st)/(eta-st)*100,0,100)+'%'}
+  for(const el of $$('[data-bt]')){const end=+el.dataset.bt,st=+el.dataset.st;
+    const t=el.querySelector('.t');if(t)t.textContent=mmss(end-S.T);
+    const b=el.querySelector('.bar>i');if(b)b.style.width=clamp((S.T-st)/(end-st)*100,0,100)+'%'}
+  const dc=$('#dayClock');if(dc)dc.textContent=clockStr();
+}
+function toast(msg,kind='',ico=''){
+  const box=$('#toasts');if(!box)return;
+  const el=document.createElement('div');el.className='toast '+kind;
+  el.innerHTML=(ico?`<span class="ti">${ico}</span>`:'')+`<span>${msg}</span>`;
+  box.appendChild(el);
+  while(box.children.length>4)box.firstChild.remove();
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),300)},3800);
+}
+function toastT(key,msg,kind,ico,gap=25){const n=Date.now();if(toastGate[key]&&n-toastGate[key]<gap*1000)return;toastGate[key]=n;toast(msg,kind,ico)}
+function floatCash(amt){
+  const c=$('#cashEl');if(!c)return;const r=c.getBoundingClientRect();
+  const el=document.createElement('div');el.className='float';el.style.color=amt>=0?'#4ade80':'#f87171';
+  el.textContent=(amt>=0?'+':'')+eur(amt);el.style.left=(r.left+rnd(-10,20))+'px';el.style.top=(r.bottom+4)+'px';
+  document.body.appendChild(el);setTimeout(()=>el.remove(),1400);
+}
+function confetti(){
+  const cols=['#22d3ee','#8b5cf6','#facc15','#22c55e','#f472b6'];
+  for(let i=0;i<60;i++){const d=document.createElement('div');d.className='cf';d.style.left=rnd(0,100)+'vw';d.style.background=pick(cols);
+    d.style.animationDelay=rnd(0,.5)+'s';d.style.animationDuration=rnd(1.6,2.8)+'s';d.style.borderRadius=Math.random()<.5?'50%':'2px';
+    document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
+}
+let AC=null;
+function sfx(t){
+  if(!S||!S.set.sound)return;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+    const F={cash:[[1046,1568]],order:[[660,880],[880,1320]],lvl:[[523,784],[659,988],[784,1318]],bad:[[330,180]],bell:[[1318,1046]]}[t]||[[600,800]];
+    F.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+i*.09;
+      o.type='triangle';o.frequency.setValueAtTime(f[0],t0);o.frequency.exponentialRampToValueAtTime(f[1],t0+.12);
+      g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.07,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+.28);
+      o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+.3)});
+  }catch(e){}
+}
+function openModal(html,noClose){
+  const m=$('#modal');m.classList.remove('hidden');
+  m.innerHTML=`<div class="bk" ${noClose?'':'data-a="closeModal"'}></div><div class="sheet">${noClose?'':'<button class="mx" data-a="closeModal">✕</button>'}${html}</div>`;
+}
+function closeModal(){const m=$('#modal');m.classList.add('hidden');m.innerHTML='';U.wiz=null}
+function drawChart(cv,n=14){
+  const days=S.days.slice(-(n-1)).concat([Object.assign({day:S.day,live:1},S.cur)]);
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+  const pad={l:44,r:8,t:10,b:22},cw=W-pad.l-pad.r,ch=H-pad.t-pad.b;
+  const vals=days.map(d=>({rev:d.rev,cost:d.cogs+d.exp,pr:d.rev-d.cogs-d.exp}));
+  let max=Math.max(100,...vals.map(v=>Math.max(v.rev,v.cost))),min=Math.min(0,...vals.map(v=>v.pr));
+  const rng=max-min,y=v=>pad.t+ch-(v-min)/rng*ch;
+  g.font='10px system-ui';g.fillStyle='#5d6a8a';g.strokeStyle='#1f2a44';g.lineWidth=1;
+  for(let i=0;i<=4;i++){const v=min+rng*i/4,yy=y(v);g.beginPath();g.moveTo(pad.l,yy);g.lineTo(W-pad.r,yy);g.stroke();g.fillText(Math.abs(v)>=1000?(v/1000).toFixed(1)+'k':Math.round(v),4,yy+3)}
+  const bw=cw/days.length;
+  vals.forEach((v,i)=>{const x=pad.l+i*bw;
+    const gr=g.createLinearGradient(0,y(v.rev),0,y(0));gr.addColorStop(0,'#22d3ee');gr.addColorStop(1,'rgba(34,211,238,.15)');
+    g.fillStyle=gr;g.fillRect(x+bw*.14,y(v.rev),bw*.34,y(0)-y(v.rev));
+    g.fillStyle='rgba(239,68,68,.55)';g.fillRect(x+bw*.52,y(v.cost),bw*.34,y(0)-y(v.cost));
+    g.fillStyle='#5d6a8a';if(days.length<=16||i%2===0)g.fillText(days[i].day,x+bw/2-4,H-6)});
+  g.strokeStyle='#a78bfa';g.lineWidth=2.5;g.beginPath();
+  vals.forEach((v,i)=>{const x=pad.l+i*bw+bw/2;i?g.lineTo(x,y(v.pr)):g.moveTo(x,y(v.pr))});g.stroke();
+  vals.forEach((v,i)=>{const x=pad.l+i*bw+bw/2;g.fillStyle=v.pr>=0?'#a78bfa':'#ef4444';g.beginPath();g.arc(x,y(v.pr),3,0,7);g.fill()});
+}
+const legend=`<div class="row small mut wrap" style="gap:14px;margin-top:6px"><span>▮ <span style="color:#22d3ee">Tržby</span></span><span>▮ <span style="color:#f87171">Náklady</span></span><span>● <span style="color:#a78bfa">Zisk</span></span></div>`;
+
+// ================== VIEW: PREHĽAD ==================
+function viewDash(){
+  const prof=S.cur.rev-S.cur.cogs-S.cur.exp;
+  const stockVal=Object.values(S.inv).reduce((a,i)=>a+(i.qty+i.shelf)*i.cost,0);
+  const al=[];
+  const pr=staffOf('predavac').length;
+  if(S.queue.length&&!pr)al.push(`<div class="alert b pulse"><span>🛎️</span><span class="grow">Pri pokladni čaká ${S.queue.length} ${S.queue.length===1?'zákazník':'zákazníkov'}</span><button class="btn s p" data-a="nav" data-v="shop">Obslúžiť</button></div>`);
+  if(S.orders.length&&!staffOf('skladnik').length)al.push(`<div class="alert b"><span>🛒</span><span class="grow">${S.orders.length} nevybavených objednávok z e-shopu</span><button class="btn s p" data-a="nav" data-v="eshop">Vybaviť</button></div>`);
+  if(S.tax)al.push(`<div class="alert r"><span>🏛️</span><span class="grow">Podaj daňové priznanie do dňa ${S.tax.due} (${eur(S.tax.amt)})</span><button class="btn s" data-a="nav" data-v="acc">Riešiť</button></div>`);
+  const emptyShelves=Object.values(S.inv).filter(i=>i.shop&&i.shelf===0&&i.qty>0).length;
+  if(emptyShelves&&!staffOf('dokladac').length)al.push(`<div class="alert"><span>🫙</span><span class="grow">${emptyShelves} produktov má prázdny regál, hoci ich máš na sklade</span><button class="btn s" data-a="fillAll">Doplniť</button></div>`);
+  if(S.cash<0)al.push(`<div class="alert r"><span>⚠️</span><span class="grow">Účet je v mínuse – banka účtuje 1 % denne.</span></div>`);
+  if(!Object.keys(S.inv).length&&!S.shipments.length)al.push(`<div class="alert b"><span>👋</span><span class="grow">Začni tým, že nakúpiš prvý tovar od dodávateľa.</span><button class="btn s p" data-a="nav" data-v="buy">Nakúpiť</button></div>`);
+  const ms=MISSIONS.filter(m=>S.missions[m.id]!=='claimed').slice(0,3);
+  const ev=activeEvents(),cp=S.camps.map(c=>CAMPAIGNS.find(x=>x.id===c.id)).filter(Boolean);
+  return `<h1>Ahoj, ${esc(S.company)} 👋</h1><p class="sub">Deň ${S.day} · <span id="dayClock">${clockStr()}</span> · ${esc(S.city)} · ${shopDef().ico} ${shopDef().n}</p>
+  ${al.length?`<div class="list" style="margin-bottom:14px">${al.join('')}</div>`:''}
+  <div class="grid g4">
+    <div class="card kpi"><div class="k">💰 Hotovosť</div><div class="v ${S.cash<0?'bad':''}">${eur(S.cash)}</div><div class="d mut">Zľava u dodávateľov ${Math.round(discPct()*100)} %</div></div>
+    <div class="card kpi"><div class="k">📈 Dnešné tržby</div><div class="v">${eur(S.cur.rev)}</div><div class="d mut">${S.cur.sales} ks · ${S.cur.orders} obj.</div></div>
+    <div class="card kpi"><div class="k">💹 Dnešný zisk</div><div class="v ${prof>=0?'ok':'bad'}">${eur(prof)}</div><div class="d mut">po nákupe, nájme a mzdách</div></div>
+    <div class="card kpi"><div class="k">📦 Hodnota skladu</div><div class="v">${eur(stockVal)}</div><div class="d mut">${Object.values(S.inv).reduce((a,i)=>a+i.qty+i.shelf,0)} ks</div></div>
+  </div>
+  <div class="grid g2 m1" style="margin-top:12px">
+    <div class="card"><div class="row"><div class="ico lg" style="background:var(--grad)">⭐</div><div class="grow"><h3>Level ${S.level}</h3>
+      <div class="bar" style="height:9px"><i style="width:${Math.min(100,S.xp/need(S.level)*100)}%"></i></div>
+      <div class="small mut" style="margin-top:5px">${num(S.xp)} / ${num(need(S.level))} XP · podnikateľský rating ${starsHTML(S.rating)} ${S.rating.toFixed(2)}</div></div></div>
+      <div class="small mut" style="margin-top:10px">XP získavaš ziskom z predaja a vybavenými objednávkami. Vyšší level a lepší rating = väčšie zľavy u dodávateľov a nové možnosti.</div></div>
+    <div class="card"><h3>🏆 Úlohy</h3><div class="list" style="margin-top:8px">${ms.length?ms.map(m=>{const d=S.missions[m.id]==='done';
+      return `<div class="row" style="gap:8px"><span>${d?'✅':'⬜'}</span><span class="grow small" style="font-weight:600">${m.n}</span>${d?`<button class="btn xs g" data-a="claim" data-id="${m.id}">+${eur(m.r,0)}</button>`:`<span class="tag">${eur(m.r,0)}</span>`}</div>`}).join(''):'<div class="small mut">Všetky úlohy splnené! 🎉</div>'}</div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="row"><h3 class="grow" style="margin:0">Tržby a zisk – posledných 14 dní</h3></div>
+    <canvas id="chart" style="width:100%;height:200px;margin-top:8px"></canvas>${legend}</div>
+  ${ev.length||cp.length?`<h2>🔥 Práve prebieha</h2><div class="list">${ev.map(e=>`<div class="item"><div class="ico sm">${e.ico}</div><div class="grow"><div class="nm">${e.n}</div><div class="sp">${e.d}</div></div><span class="tag vi">udalosť</span></div>`).join('')}${cp.map(c=>`<div class="item"><div class="ico sm">${c.ico}</div><div class="grow"><div class="nm">${c.n}</div><div class="sp">Reklamná kampaň</div></div><span class="tag acc">aktívna</span></div>`).join('')}</div>`:''}
+  ${shipmentsHTML()}`;
+}
+function shipmentsHTML(){
+  if(!S.shipments.length)return '';
+  return `<h2>🚚 Zásielky na ceste</h2><div class="list">${S.shipments.map(sh=>{const sup=SUPPLIERS.find(s=>s.id===sh.sup);
+    return `<div class="item" data-eta="${sh.eta}" data-st="${sh.start}"><div class="ico sm">${sup.ico}</div><div class="grow"><div class="row"><div class="nm grow">${sup.n}${sh.express?' <span class="tag acc">expres</span>':''}</div><span class="small mut">o <b class="t">–</b></span></div>
+    <div class="sp">${sh.items.map(i=>i.qty+'× '+esc(getP(i.id).name)).join(', ')}</div><div class="bar" style="margin-top:6px"><i style="width:0"></i></div></div></div>`}).join('')}</div>`;
+}
+
+// ================== VIEW: NÁKUP ==================
+function viewBuy(){
+  if(!U.sup){
+    return `<h1>Nákup tovaru</h1><p class="sub">Vyber si dodávateľa. Tvoja zľava: <b class="ok">${Math.round(discPct()*100)} %</b> (rastie s levelom a ratingom) · pri 10+ ks ďalšie −3 %, pri 25+ ks −5 %.</p>
+    <div class="grid gauto">${SUPPLIERS.map(s=>{const lock=S.level<s.lvl;
+      return `<div class="card hov ${lock?'lock':''}" ${lock?'':`data-a="openSup" data-id="${s.id}"`} style="cursor:${lock?'default':'pointer'}">
+      <div class="row"><div class="ico lg">${s.ico}</div><div class="grow"><h3>${s.n}</h3><div class="small mut">${supItems(s).length} produktov · doručenie ${Math.round(s.ship[0]/60)}–${Math.round(s.ship[1]/60)} min</div></div></div>
+      <p class="small mut">${s.d}</p>${lock?`<span class="tag">🔒 od levelu ${s.lvl}</span>`:`<span class="tag ok">Veľkoobchodné ceny cca −${Math.round((1-s.f*(1-discPct()))*100)} %</span>`}</div>`}).join('')}</div>${shipmentsHTML()}`;
+  }
+  const sup=SUPPLIERS.find(s=>s.id===U.sup);
+  let items=supItems(sup);
+  const cats=[...new Set(items.map(p=>p.cat))];
+  if(U.cat!=='all')items=items.filter(p=>p.cat===U.cat);
+  if(U.q){const q=U.q.toLowerCase();items=items.filter(p=>(p.brand+' '+p.name).toLowerCase().includes(q))}
+  const cart=Object.entries(U.cart).filter(([,q])=>q>0);
+  const cnt=cart.reduce((a,[,q])=>a+q,0),sum=cart.reduce((a,[id,q])=>a+buyPrice(P[id],sup,q)*q,0);
+  return `<div class="row" style="margin-bottom:6px"><button class="btn s" data-a="backSup">← Dodávatelia</button></div>
+  <div class="row" style="margin:6px 0 12px"><div class="ico lg">${sup.ico}</div><div><h1 style="margin:0">${sup.n}</h1><div class="small mut">${sup.d}</div></div></div>
+  <div class="chips"><button class="chip ${U.cat==='all'?'on':''}" data-a="cat" data-c="all">Všetko</button>${cats.map(c=>`<button class="chip ${U.cat===c?'on':''}" data-a="cat" data-c="${c}">${CATS[c].i} ${CATS[c].n}</button>`).join('')}</div>
+  <input class="inp search" id="supSearch" placeholder="🔍 Hľadať produkt alebo značku…" value="${esc(U.q)}" data-in="q">
+  <div class="list">${items.map(p=>{const q=U.cart[p.id]||0,bp=buyPrice(p,sup,Math.max(1,q)),have=S.inv[p.id]?S.inv[p.id].qty+S.inv[p.id].shelf:0;
+    return `<div class="item"><div class="ico">${pIco(p)}</div><div class="grow"><div class="nm">${esc(p.brand)} ${esc(p.name)}</div>
+    <div class="sp">${p.r?'<span class="tag ref">Repasované</span> ':''}${specOf(p)} · MOC ${eur(p.price)}${have?` · <span class="ok">máš ${have} ks</span>`:''}</div>
+    <div class="row" style="margin-top:4px;gap:6px"><span class="price">${eur(bp)}</span><span class="tiny ok">marža ${Math.round((1-bp/p.price)*100)} %</span></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="step"><button data-a="cq" data-id="${p.id}" data-d="-1">−</button><span>${q}</span><button data-a="cq" data-id="${p.id}" data-d="1">+</button></div>
+    <button class="btn xs" data-a="cq" data-id="${p.id}" data-d="5">+5</button></div></div>`}).join('')||'<div class="empty"><div class="e">🔍</div>Nič sa nenašlo.</div>'}</div>
+  ${cnt?`<div style="position:sticky;bottom:calc(84px + var(--sb));z-index:5;margin-top:14px"><div class="card glow row" style="padding:12px 14px;background:#141d31"><div class="grow"><b>${cnt} ks v košíku</b><div class="small mut">spolu ${eur(sum)}</div></div><button class="btn s" data-a="clearCart">Vyprázdniť</button><button class="btn p" data-a="checkout">Objednať</button></div></div>`:''}`;
+}
+function checkoutHTML(express){
+  const sup=SUPPLIERS.find(s=>s.id===U.sup);
+  const cart=Object.entries(U.cart).filter(([,q])=>q>0);
+  const sub=r2(cart.reduce((a,[id,q])=>a+buyPrice(P[id],sup,q)*q,0)),cnt=cart.reduce((a,[,q])=>a+q,0);
+  const ship=sub>=500?0:6.9,ex=express?19.9:0,tot=r2(sub+ship+ex);
+  const t1=Math.round((sup.ship[0]+Math.min(120,cnt*1.5))*(express?.45:1)/60),t2=Math.round((sup.ship[1]+Math.min(120,cnt*1.5))*(express?.45:1)/60);
+  return `<h2 style="margin-top:0">🧾 Objednávka – ${sup.n}</h2>
+  <div class="list">${cart.map(([id,q])=>`<div class="row small"><span class="grow">${q}× ${esc(P[id].brand)} ${esc(P[id].name)}</span><b>${eur(buyPrice(P[id],sup,q)*q)}</b></div>`).join('')}</div>
+  <div class="sep"></div>
+  <div class="row small"><span class="grow mut">Medzisúčet</span><b>${eur(sub)}</b></div>
+  <div class="row small"><span class="grow mut">Doprava ${sub>=500?'(nad 500 € zdarma)':''}</span><b>${eur(ship)}</b></div>
+  <button class="row chk ${express?'on':''}" data-a="express" data-v="${express?0:1}" style="width:100%"><span class="bx">✓</span><span class="grow" style="text-align:left">Expresné doručenie (+19,90 €, 2× rýchlejšie)</span></button>
+  <div class="row" style="margin:8px 0 14px"><span class="grow">Spolu</span><span class="price" style="font-size:22px">${eur(tot)}</span></div>
+  <div class="small mut" style="margin-bottom:12px">⏱️ Odhad doručenia: ${t1}–${t2} min · Na účte máš ${eur(S.cash)}</div>
+  <button class="btn p w" data-a="placeOrder" data-x="${express?1:0}" ${S.cash<tot?'disabled':''}>${S.cash<tot?'Nedostatok peňazí':'Zaplatiť a objednať'}</button>`;
+}
+
+// ================== VIEW: SKLAD ==================
+function viewInv(){
+  let ids=Object.keys(S.inv).filter(id=>{const i=S.inv[id];return i.qty+i.shelf>0||i.shop||i.eshop||S.orders.some(o=>o.pid===id)});
+  const cats=[...new Set(ids.map(id=>getP(id).cat))];
+  if(U.icat!=='all')ids=ids.filter(id=>getP(id).cat===U.icat);
+  if(U.iq){const q=U.iq.toLowerCase();ids=ids.filter(id=>{const p=getP(id);return (p.brand+' '+p.name).toLowerCase().includes(q)})}
+  const srt={name:(a,b)=>getP(a).name.localeCompare(getP(b).name),qty:(a,b)=>(S.inv[b].qty+S.inv[b].shelf)-(S.inv[a].qty+S.inv[a].shelf),val:(a,b)=>S.inv[b].price-S.inv[a].price}[U.isort];
+  ids.sort(srt);
+  const es=!!S.eshop;
+  return `<h1>Sklad a ceny</h1><p class="sub">Nastav predajné ceny a kde sa má tovar predávať. Cena nad trhovou = nižší dopyt, pod trhovou = rýchlejší predaj, ale menší zisk.</p>
+  <div class="row small mut wrap" style="margin-bottom:10px;gap:14px"><span>🏪 Predajňa: <b>${shopCount()}/${shopDef().types}</b> druhov</span><span>🌐 E-shop: <b>${es?eshopCount()+'/'+(pkgDef().limit>999?'∞':pkgDef().limit):'nemáš'}</b></span></div>
+  <div class="chips"><button class="chip ${U.icat==='all'?'on':''}" data-a="icat" data-c="all">Všetko</button>${cats.map(c=>`<button class="chip ${U.icat===c?'on':''}" data-a="icat" data-c="${c}">${CATS[c].i} ${CATS[c].n}</button>`).join('')}</div>
+  <div class="row" style="margin-bottom:10px"><input class="inp grow" id="invSearch" placeholder="🔍 Hľadať v sklade…" value="${esc(U.iq)}" data-in="iq">
+  <select class="inp" style="width:auto" data-ch="isort"><option value="name" ${U.isort==='name'?'selected':''}>Názov</option><option value="qty" ${U.isort==='qty'?'selected':''}>Počet</option><option value="val" ${U.isort==='val'?'selected':''}>Cena</option></select></div>
+  <div class="list">${ids.map(id=>{const p=getP(id),iv=S.inv[id],d=demandInfo(iv,p),mg=iv.cost?(iv.price-iv.cost)/iv.price:0;
+    const res=S.orders.filter(o=>o.pid===id).reduce((a,o)=>a+o.qty,0);
+    return `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><div class="ico">${pIco(p)}</div>
+    <div class="grow" style="min-width:150px"><div class="nm" style="white-space:normal">${p.cat==='pcbuild'?'':esc(p.brand)+' '}${esc(p.name)} ${p.r?'<span class="tag ref">Repas</span>':''}</div>
+    <div class="sp">Sklad <b>${iv.qty}</b> · Regál <b>${iv.shelf}</b>${res?` · rezervované ${res}`:''} · nákup ⌀ ${eur(iv.cost)}</div>
+    <div class="row wrap" style="gap:10px;margin-top:5px"><span class="small mut">Trh: ${eur(p.price)}</span><span class="small ${mg>=0?'ok':'bad'}">marža ${Math.round(mg*100)} % (${eur(iv.price-iv.cost)}/ks)</span>
+    <span class="meter"><span class="mut">Dopyt</span><span class="bar ${d.c}"><i style="width:${d.w}%"></i></span><span>${d.t}</span></span></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <input class="inp sm" type="number" inputmode="decimal" step="0.01" min="0" value="${iv.price}" data-ch="price" data-id="${id}">
+      <div class="row" style="gap:4px"><button class="btn xs" data-a="qp" data-id="${id}" data-m="0.95">−5%</button><button class="btn xs" data-a="qp" data-id="${id}" data-m="mkt">Trh</button><button class="btn xs" data-a="qp" data-id="${id}" data-m="1.05">+5%</button></div>
+    </div>
+    <div class="row" style="width:100%;gap:16px;padding-top:6px;border-top:1px solid var(--line);margin-top:4px">
+      <button class="row small" style="gap:7px" data-a="tgl" data-id="${id}" data-k="shop"><span class="toggle ${iv.shop?'on':''}"></span>Predajňa</button>
+      <button class="row small ${es?'':'mut'}" style="gap:7px" data-a="tgl" data-id="${id}" data-k="eshop"><span class="toggle ${iv.eshop?'on':''}"></span>E-shop</button>
+    </div></div>`}).join('')||`<div class="empty"><div class="e">📦</div>Sklad je prázdny.<br><br><button class="btn p" data-a="nav" data-v="buy">Nakúpiť tovar</button></div>`}</div>`;
+}
+
+// ================== VIEW: PREDAJŇA ==================
+function viewShop(){
+  const sh=shopDef(),nx=SHOPS[S.shopLvl+1];
+  const listed=Object.entries(S.inv).filter(([,i])=>i.shop);
+  const missing=listed.reduce((a,[,i])=>a+Math.min(i.qty,sh.shelf-i.shelf),0);
+  const pr=staffOf('predavac'),dk=staffOf('dokladac');
+  const sceneShelf=listed.slice(0,40).map(([id,i])=>`<div class="sh ${i.shelf?'':'e'}">${pIco(getP(id))}</div>`).join('');
+  const sceneCust=S.queue.map((c,i)=>`<div class="cust" style="left:${30+i*34}px;${U.seenCust.has(c.id)?'animation:none':''}">${c.ico}</div>`).join('');
+  return `<h1>${sh.ico} ${sh.n}</h1><p class="sub">${sh.m2} m² · nájom ${eur(sh.rent)}/deň · regál pre ${sh.types} druhov tovaru, max ${sh.shelf} ks na druh</p>
+  <div class="scene"><div class="shelfs">${sceneShelf||'<span class="small mut">Prázdne regály…</span>'}</div>${sceneCust}<div class="desk">${pr.length?'🧑‍💼':'🧍'}</div><div class="lbl">${pr.length?pr.length+'× predavač obsluhuje':'Pokladňu obsluhuješ ty'}</div></div>
+  <div class="grid g3">
+    <div class="card kpi"><div class="k">👥 Návštevnosť</div><div class="v">${(sh.traffic*chanMult('shop')).toFixed(2)}×</div><div class="d mut">${Math.round(DAY/(12/(sh.traffic*chanMult('shop'))))} zákazníkov/deň (odhad)</div></div>
+    <div class="card kpi"><div class="k">🛍️ Dnes v predajni</div><div class="v">${eur(S.cur.revShop)}</div><div class="d mut">obslúžených celkom ${S.stats.served} · odišlo ${S.stats.lost}</div></div>
+    <div class="card kpi"><div class="k">🧺 Regály</div><div class="v">${listed.length}/${sh.types}</div><div class="d mut">${dk.length?'dopĺňa dokladač':'dopĺňaš ručne'}</div></div>
+  </div>
+  <h2>🛎️ Pokladňa ${S.queue.length?`<span class="tag acc">${S.queue.length}</span>`:''}</h2>
+  ${S.queue.length?`<div class="list">${S.queue.map(c=>{const p=getP(c.pid);return `<div class="item" data-cd="${c.until}" data-tot="${PATIENCE}"><div class="ico">${c.ico}</div>
+    <div class="grow"><div class="nm">${esc(p.name)}</div><div class="sp">kupuje za <b class="ok">${eur(c.price)}</b> · trpezlivosť <b class="t">–</b></div><div class="bar g" style="margin-top:5px"><i></i></div></div>
+    <button class="btn g" data-a="serve" data-id="${c.id}">Predať</button></div>`}).join('')}</div>
+    ${S.queue.length>1?`<button class="btn p w" style="margin-top:8px" data-a="serveAll">Obslúžiť všetkých (${S.queue.length})</button>`:''}`
+  :`<div class="empty"><div class="e">🧾</div>${pr.length?'Predavač sa o zákazníkov stará sám.':'Zatiaľ nikto nečaká. Zákazníci prichádzajú priebežne – maj plné regály a rozumné ceny.'}</div>`}
+  <div class="row" style="margin-top:22px"><h2 class="grow" style="margin:0">🧺 Regály</h2><button class="btn s ${missing?'p':''}" data-a="fillAll" ${missing?'':'disabled'}>Doplniť regály${missing?` (${missing} ks)`:''}</button></div>
+  <div class="list" style="margin-top:10px">${listed.map(([id,i])=>{const p=getP(id);return `<div class="item"><div class="ico sm">${pIco(p)}</div><div class="grow"><div class="nm">${esc(p.name)}</div>
+    <div class="row" style="gap:8px"><div class="bar ${i.shelf===0?'b':i.shelf<sh.shelf/3?'w':'g'}" style="width:90px"><i style="width:${i.shelf/sh.shelf*100}%"></i></div><span class="sp">regál ${i.shelf}/${sh.shelf} · sklad ${i.qty} · ${eur(i.price)}</span></div></div>
+    <button class="btn xs" data-a="tgl" data-id="${id}" data-k="shop">Stiahnuť</button></div>`}).join('')||`<div class="empty"><div class="e">🧺</div>V predajni nemáš vystavený žiadny tovar. V <b>Sklade</b> zapni pri produkte prepínač „Predajňa“.</div>`}</div>
+  <h2>🏗️ Rozšírenie predajne</h2>
+  ${nx?`<div class="card ${S.level<S.shopLvl*3+3?'lock':''}"><div class="row"><div class="ico lg">${nx.ico}</div><div class="grow"><h3>${nx.n}</h3>
+    <div class="small mut">${nx.m2} m² · ${nx.traffic}× návštevnosť · ${nx.types} druhov · ${nx.shelf} ks/regál · až ${nx.staff} zamestnancov · nájom ${eur(nx.rent)}/deň</div></div></div>
+    <div class="row" style="margin-top:12px"><span class="price grow">${eur(nx.cost,0)}</span>${S.level<S.shopLvl*3+3?`<span class="tag">🔒 od levelu ${S.shopLvl*3+3}</span>`:`<button class="btn p" data-a="upShop" ${S.cash<nx.cost?'disabled':''}>Presťahovať sa</button>`}</div></div>`
+  :'<div class="empty"><div class="e">🏙️</div>Máš najväčšiu predajňu!</div>'}`;
+}
+
+// ================== VIEW: E-SHOP ==================
+function viewEshop(){
+  if(!S.eshop){
+    const lock=S.level<3;
+    return `<h1>🌐 E-shop</h1><p class="sub">Predávaj online po celom Slovensku. Objednávky chodia priebežne a musíš ich do 5 minút odoslať – sám alebo cez skladníka.</p>
+    <div class="card glow" style="text-align:center;padding:28px 18px"><div style="font-size:54px">🛒</div><h2 style="justify-content:center;margin:8px 0">Založ si vlastný e-shop</h2>
+    <p class="mut small">Vyber balík, vyplň údaje, podpíš zmluvu s platformou a za chvíľu predávaš.</p>
+    ${lock?`<span class="tag">🔒 Dostupné od levelu 3 (si na leveli ${S.level})</span>`:`<button class="btn p" data-a="wizStart">Vytvoriť e-shop</button>`}</div>
+    <h2>📦 Balíky</h2><div class="grid gauto">${PKGS.map(pkgCard).join('')}</div>`;
+  }
+  const pk=pkgDef(),e=S.eshop,sk=staffOf('skladnik');
+  const listed=Object.entries(S.inv).filter(([,i])=>i.eshop);
+  return `<div class="row wrap"><div class="grow"><h1>🌐 ${esc(e.name)}</h1><p class="sub" style="margin:0">www.${esc(e.domain)} · balík <b>${pk.n}</b> · ${eur(pk.fee)}/deň</p></div>
+    <span class="tag ok" style="padding:6px 10px">● ONLINE</span></div>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card kpi"><div class="k">🛒 Dnes objednávok</div><div class="v">${S.cur.orders}</div><div class="d mut">vybavené celkom ${S.stats.ordersDone} · zrušené ${S.stats.ordersLost}</div></div>
+    <div class="card kpi"><div class="k">💶 Dnešné tržby</div><div class="v">${eur(S.cur.revEshop)}</div><div class="d mut">dopyt ${(chanMult('eshop')*pk.mult).toFixed(2)}×</div></div>
+    <div class="card kpi"><div class="k">🏷️ Produkty</div><div class="v">${listed.length}/${pk.limit>999?'∞':pk.limit}</div><div class="d mut">${sk.length?sk.length+'× skladník expeduje':'expeduješ ručne'}</div></div>
+  </div>
+  <div class="row" style="margin-top:22px"><h2 class="grow" style="margin:0">📬 Objednávky ${S.orders.length?`<span class="tag acc">${S.orders.length}</span>`:''}</h2>${S.orders.length>1?`<button class="btn s p" data-a="shipAll">Odoslať všetky</button>`:''}</div>
+  <div class="list" style="margin-top:10px">${S.orders.map(o=>{const p=getP(o.pid);return `<div class="item" data-cd="${o.dl}" data-tot="${ORDER_DL}"><div class="ico sm">${pIco(p)}</div>
+    <div class="grow"><div class="nm">#${o.id} · ${o.qty}× ${esc(p.name)}</div><div class="sp">${esc(o.name)}, ${o.city} · <b class="ok">${eur(o.price*o.qty)}</b> · odoslať do <b class="t">–</b></div><div class="bar g" style="margin-top:5px"><i></i></div></div>
+    <button class="btn g s" data-a="ship" data-id="${o.id}">Odoslať</button></div>`}).join('')||`<div class="empty"><div class="e">📭</div>Žiadne nové objednávky. ${listed.length?'Zákazníci si tvoj tovar časom nájdu.':'Pridaj produkty na e-shop v Sklade (prepínač „E-shop“).'}</div>`}</div>
+  <h2>🏷️ Produkty na e-shope</h2>
+  <div class="list">${listed.map(([id,i])=>{const p=getP(id),d=demandInfo(i,p);return `<div class="item"><div class="ico sm">${pIco(p)}</div><div class="grow"><div class="nm">${esc(p.name)}</div>
+    <div class="sp">${eur(i.price)} · skladom ${i.qty} ks · dopyt <span class="${d.c==='g'?'ok':d.c==='w'?'warn':'bad'}">${d.t}</span>${i.qty===0?' · <span class="bad">vypredané</span>':''}</div></div>
+    <button class="btn xs" data-a="tgl" data-id="${id}" data-k="eshop">Stiahnuť</button></div>`}).join('')||'<div class="empty">Na e-shope zatiaľ nič nie je.</div>'}</div>
+  <h2>⬆️ Zmeniť balík</h2><div class="grid gauto">${PKGS.map(pkgCard).join('')}</div>`;
+}
+function pkgCard(p){
+  const cur=S.eshop&&S.eshop.pkg===p.id,lock=S.level<p.lvl,ci=S.eshop?PKGS.findIndex(x=>x.id===S.eshop.pkg):-1,pi=PKGS.indexOf(p);
+  return `<div class="card ${cur?'glow':''} ${lock?'lock':''}"><div class="row"><h3 class="grow" style="margin:0">${p.n}</h3>${cur?'<span class="tag ok">aktuálny</span>':''}</div>
+  <div style="margin:8px 0"><span class="price" style="font-size:22px">${eur(p.fee,0)}</span><span class="small mut"> / deň</span></div>
+  <div class="small mut">Zriadenie: ${eur(p.setup,0)}</div><div class="sep"></div>
+  ${p.feat.map(f=>`<div class="small">✓ ${f}</div>`).join('')}
+  <div style="margin-top:12px">${lock?`<span class="tag">🔒 od levelu ${p.lvl}</span>`:S.eshop&&pi>ci?`<button class="btn s p w" data-a="upPkg" data-id="${p.id}" ${S.cash<p.setup?'disabled':''}>Prejsť na ${p.n} (${eur(p.setup,0)})</button>`:''}</div></div>`;
+}
+function wizHTML(){
+  const w=U.wiz,st=w.step;
+  const bar=`<div class="stepper">${[1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`;
+  if(st===1)return bar+`<h2 style="margin-top:0">1. Vyber si balík</h2><p class="small mut">Balík určuje, koľko produktov môžeš na e-shope ponúkať a aký veľký je dopyt.</p>
+    <div class="list">${PKGS.map(p=>{const lock=S.level<p.lvl;return `<div class="card pkg ${w.pkg===p.id?'sel':''} ${lock?'lock':''}" ${lock?'':`data-a="wizPkg" data-id="${p.id}"`} style="padding:12px">
+    <div class="row"><b class="grow">${p.n}</b><span class="price">${eur(p.fee,0)}/deň</span></div><div class="small mut">${p.feat.join(' · ')} · zriadenie ${eur(p.setup,0)}${lock?' · 🔒 level '+p.lvl:''}</div></div>`}).join('')}</div>
+    <button class="btn p w" style="margin-top:14px" data-a="wizNext" ${w.pkg?'':'disabled'}>Pokračovať</button>`;
+  if(st===2)return bar+`<h2 style="margin-top:0">2. Údaje o e-shope</h2>
+    <label class="small mut">Názov e-shopu</label><input class="inp" id="wName" value="${esc(w.name)}" maxlength="30" style="margin:4px 0 12px">
+    <label class="small mut">Doména</label><div class="row" style="margin:4px 0 12px"><span class="mut">www.</span><input class="inp" id="wDom" value="${esc(w.domain)}" maxlength="30"></div>
+    <div class="card small" style="padding:12px"><div>Prevádzkovateľ: <b>${esc(S.company)} s.r.o.</b></div><div>Sídlo: ${esc(S.city)}</div><div>IČO: ${w.ico}</div><div>Balík: <b>${PKGS.find(p=>p.id===w.pkg).n}</b></div></div>
+    <div class="row" style="margin-top:14px"><button class="btn" data-a="wizBack">Späť</button><button class="btn p grow" data-a="wizNext2">Pokračovať</button></div>`;
+  if(st===3){const p=PKGS.find(x=>x.id===w.pkg),ok=w.c1&&w.c2&&w.c3&&w.signed&&S.cash>=p.setup;
+    return bar+`<h2 style="margin-top:0">3. Zmluva s platformou</h2>
+    <div class="terms"><b>ZMLUVA O POSKYTOVANÍ E-COMMERCE PLATFORMY</b><br><br>
+    1. Poskytovateľ prenajíma prevádzkovateľovi (${esc(S.company)} s.r.o., IČO ${w.ico}) e-shopové riešenie v balíku ${p.n}.<br>
+    2. Prevádzkovateľ uhradí jednorazový poplatok za zriadenie ${eur(p.setup,0)} a denný poplatok ${eur(p.fee,0)}.<br>
+    3. Prevádzkovateľ sa zaväzuje odosielať objednávky bez zbytočného odkladu. Neodoslané objednávky sa automaticky rušia a znižujú hodnotenie obchodu.<br>
+    4. Prevádzkovateľ zodpovedá za správnosť cien, dostupnosť tovaru a dodržiavanie zákona o ochrane spotrebiteľa (14-dňová lehota na odstúpenie od zmluvy).<br>
+    5. Prevádzkovateľ spracúva osobné údaje zákazníkov v súlade s GDPR.<br>
+    6. Kuriérska spoločnosť účtuje 3,90 € za každú odoslanú zásielku.</div>
+    <button class="chk ${w.c1?'on':''}" data-a="wizChk" data-k="c1"><span class="bx">✓</span><span>Súhlasím so zmluvou a obchodnými podmienkami</span></button>
+    <button class="chk ${w.c2?'on':''}" data-a="wizChk" data-k="c2"><span class="bx">✓</span><span>Zaväzujem sa spracúvať osobné údaje podľa GDPR</span></button>
+    <button class="chk ${w.c3?'on':''}" data-a="wizChk" data-k="c3"><span class="bx">✓</span><span>Beriem na vedomie reklamačný poriadok a poplatky</span></button>
+    <div class="row" style="margin:10px 0 6px"><b class="grow small">Podpis konateľa</b><button class="btn xs" data-a="sigClear">Vymazať</button></div>
+    <canvas class="sig" id="sig"></canvas>
+    <div class="small mut" style="margin-top:6px">Podpíš sa prstom alebo myšou. ${w.signed?'<span class="ok">✓ Podpísané</span>':''}</div>
+    <div class="row" style="margin-top:14px"><button class="btn" data-a="wizBack">Späť</button><button class="btn p grow" data-a="wizSign" ${ok?'':'disabled'}>${S.cash<p.setup?'Nedostatok peňazí':`Podpísať a zaplatiť ${eur(p.setup,0)}`}</button></div>`}
+  if(st===4)return `<div style="text-align:center;padding:20px 0"><div class="spin"></div><h2 style="justify-content:center" id="wizMsg">Overujem zmluvu…</h2><p class="mut small">Chvíľku strpenia</p></div>`;
+  return `<div style="text-align:center;padding:10px 0"><div style="font-size:64px;animation:pop .5s">🎉</div><h1>E-shop je online!</h1><p class="mut">www.${esc(S.eshop.domain)} je spustený. Teraz v <b>Sklade</b> zapni pri produktoch prepínač „E-shop“ a čakaj na objednávky.</p>
+  <button class="btn p w" data-a="wizDone">Super, ideme predávať</button></div>`;
+}
+function renderWiz(){openModal(wizHTML());if(U.wiz.step===3)initSig()}
+function initSig(){
+  const c=$('#sig');if(!c)return;const dpr=window.devicePixelRatio||1;
+  c.width=c.clientWidth*dpr;c.height=c.clientHeight*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+  g.lineWidth=2.6;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#1e3a8a';
+  if(U.wiz.sigData){const im=new Image();im.onload=()=>g.drawImage(im,0,0,c.clientWidth,c.clientHeight);im.src=U.wiz.sigData}
+  let down=false,len=0,lx=0,ly=0;
+  const pos=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  c.addEventListener('pointerdown',e=>{down=true;[lx,ly]=pos(e);c.setPointerCapture(e.pointerId);e.preventDefault()});
+  c.addEventListener('pointermove',e=>{if(!down)return;const [x,y]=pos(e);g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();len+=Math.hypot(x-lx,y-ly);lx=x;ly=y;e.preventDefault()});
+  const up=()=>{if(!down)return;down=false;if(len>60&&!U.wiz.signed){U.wiz.signed=true;U.wiz.sigData=c.toDataURL();const sc=$('#modal .sheet').scrollTop;renderWiz();$('#modal .sheet').scrollTop=sc}else if(U.wiz.signed)U.wiz.sigData=c.toDataURL()};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+}
+
+// ================== VIEW: PC DIELŇA ==================
+const PC_SLOTS=[['cpu','Procesor'],['mb','Základná doska'],['ram','RAM'],['gpu','Grafická karta'],['ssd','SSD'],['psu','Zdroj'],['case','Skrinka'],['cooler','Chladič'],['software','Operačný systém (voliteľné)']];
+function pcCheck(){
+  const g=k=>U.pc[k]?getP(U.pc[k]):null;
+  const cpu=g('cpu'),mb=g('mb'),ram=g('ram'),gpu=g('gpu'),psu=g('psu'),cool=g('cooler');
+  const err=[],warn=[],ok=[];
+  for(const [k,n] of PC_SLOTS)if(k!=='software'&&!U.pc[k])err.push(`Chýba: ${n}`);
+  if(cpu&&mb){cpu.x.s===mb.x.s?ok.push(`Socket ${cpu.x.s} sedí`):err.push(`Procesor (${cpu.x.s}) nepasuje do dosky (${mb.x.s})`)}
+  if(ram&&mb){ram.x.t===mb.x.ram?ok.push(`${ram.x.t} pamäť sedí s doskou`):err.push(`Doska podporuje ${mb.x.ram}, ale RAM je ${ram.x.t}`)}
+  if(cpu&&gpu&&psu){const nd=cpu.x.tdp+gpu.x.tdp+75;
+    if(psu.x.w<nd*1.05)err.push(`Zdroj ${psu.x.w} W je slabý (zostava potrebuje ~${nd} W)`);
+    else if(psu.x.w<nd*1.3)warn.push(`Zdroj ${psu.x.w} W je na hrane (odporúčané ${Math.round(nd*1.3/50)*50} W)`);
+    else ok.push(`Zdroj ${psu.x.w} W stačí (spotreba ~${nd} W)`)}
+  if(cpu&&cool){cool.x.w>=cpu.x.tdp?ok.push(`Chladič uchladí ${cpu.x.tdp} W`):err.push(`Chladič (${cool.x.w} W) neuchladí procesor (${cpu.x.tdp} W)`)}
+  const os=g('software');if(os&&!/Windows/.test(os.name))err.push('Ako operačný systém vyber Windows');
+  return {err,warn,ok,cpu,gpu};
+}
+function pcValue(){
+  let msrp=0,cost=0;
+  for(const [k] of PC_SLOTS){const id=U.pc[k];if(!id)continue;msrp+=getP(id).price;cost+=S.inv[id]?S.inv[id].cost:0}
+  const tech=staffOf('technik').length>0;
+  const val=Math.round((msrp*1.08+49)*(tech?1.05:1)/10)*10-1;
+  return {msrp,cost,val};
+}
+function viewPC(){
+  if(S.level<2)return `<h1>🔧 PC dielňa</h1><div class="empty"><div class="e">🔒</div>PC dielňa sa odomkne na leveli 2.</div>`;
+  const chk=pcCheck(),v=pcValue(),tech=staffOf('technik').length;
+  const perf=chk.cpu&&chk.gpu?Math.round(chk.cpu.x.perf*.3+chk.gpu.x.perf*.7):0;
+  return `<h1>🔧 PC dielňa</h1><p class="sub">Zlož počítač z komponentov na sklade. Hotová zostava sa predáva drahšie než diely osobitne (+8 % a 49 € za montáž${tech?', technik +5 %':''}).</p>
+  <div class="grid g2 m1">
+  <div class="card"><h3>Komponenty</h3><div class="list" style="margin-top:8px">${PC_SLOTS.map(([k,n])=>{
+    const opts=Object.entries(S.inv).filter(([id,i])=>getP(id).cat===k&&(i.qty>0||U.pc[k]===id)&&(k!=='software'||/Windows/.test(getP(id).name)));
+    return `<div><div class="small mut" style="margin-bottom:3px">${CATS[k].i} ${n}</div><select class="inp" data-ch="pc" data-k="${k}"><option value="">— ${opts.length?'vyber':'nemáš na sklade'} —</option>${opts.map(([id,i])=>{const p=getP(id);return `<option value="${id}" ${U.pc[k]===id?'selected':''}>${esc(p.brand)} ${esc(p.name)} (${i.qty} ks)</option>`}).join('')}</select></div>`}).join('')}</div></div>
+  <div class="card"><h3>Kontrola kompatibility</h3><div class="list small" style="margin-top:8px;gap:5px">
+    ${chk.err.map(e=>`<div class="bad">✕ ${e}</div>`).join('')}${chk.warn.map(e=>`<div class="warn">⚠ ${e}</div>`).join('')}${chk.ok.map(e=>`<div class="ok">✓ ${e}</div>`).join('')}</div>
+    <div class="sep"></div>
+    <div class="row small"><span class="grow mut">Výkon zostavy</span><b>${perf?perf+' / 100 · '+tierOf(perf):'–'}</b></div>
+    <div class="row small"><span class="grow mut">Náklady na diely</span><b>${eur(v.cost)}</b></div>
+    <div class="row small"><span class="grow mut">Predajná hodnota</span><b class="ok">${eur(v.val)}</b></div>
+    <div class="row small"><span class="grow mut">Zisk pri trhovej cene</span><b class="ok">${eur(v.val-v.cost)}</b></div>
+    <button class="btn p w" style="margin-top:14px" data-a="build" ${chk.err.length?'disabled':''}>🔧 Zložiť počítač (${tech?'20 s':'60 s'})</button>
+    ${Object.keys(U.pc).length?'<button class="btn s w" style="margin-top:8px" data-a="pcClear">Vymazať výber</button>':''}</div></div>
+  ${S.builds.length?`<h2>⚙️ Práve sa skladá</h2><div class="list">${S.builds.map(b=>`<div class="item" data-bt="${b.end}" data-st="${b.start}"><div class="ico sm">🖥️</div><div class="grow"><div class="row"><div class="nm grow">${esc(getP(b.pid).name)}</div><b class="t small">–</b></div><div class="bar" style="margin-top:6px"><i></i></div></div></div>`).join('')}</div>`:''}
+  <h2>🖥️ Hotové zostavy</h2><div class="list">${Object.keys(S.custom).filter(id=>S.inv[id]&&S.inv[id].qty+S.inv[id].shelf>0).map(id=>{const p=getP(id),i=S.inv[id];return `<div class="item"><div class="ico sm">🖥️</div><div class="grow"><div class="nm">${esc(p.name)}</div><div class="sp">${i.qty+i.shelf} ks · ${eur(i.price)} · výkon ${p.x.perf}</div></div><button class="btn xs" data-a="nav" data-v="inv">Sklad</button></div>`}).join('')||'<div class="empty small">Zatiaľ žiadne hotové PC.</div>'}</div>`;
+}
+const tierOf=s=>s<35?'Kancelárske':s<50?'Herné Entry':s<68?'Herné Mid':s<85?'Herné High-end':'Extreme';
+
+// ================== VIEW: ZAMESTNANCI ==================
+function viewStaff(){
+  const sh=shopDef();
+  return `<h1>👥 Zamestnanci</h1><p class="sub">Kapacita predajne: <b>${S.staff.length}/${sh.staff}</b> ľudí. Mzdy sa strhávajú na konci každého dňa (spolu ${eur(S.staff.reduce((a,s)=>a+s.wage,0))}/deň).</p>
+  <div class="list">${S.staff.map(s=>{const r=ROLES[s.role];return `<div class="item"><div class="ico">${r.ico}</div><div class="grow"><div class="nm">${esc(s.name)} <span class="small mut">· ${s.age} r.</span></div>
+    <div class="sp">${r.n} · ${starsHTML(s.stars)} · ${eur(s.wage)}/deň</div></div><button class="btn xs r" data-a="fire" data-id="${s.id}">Prepustiť</button></div>`}).join('')||'<div class="empty"><div class="e">🧍</div>Zatiaľ robíš všetko sám.</div>'}</div>
+  <div class="row" style="margin-top:22px"><h2 class="grow" style="margin:0">📋 Uchádzači</h2><button class="btn s" data-a="refreshCands">Nový inzerát (80 €)</button></div>
+  <p class="small mut">Noví uchádzači prídu sami každé 2 dni. Pri nástupe platíš náborový poplatok (2 denné mzdy).</p>
+  <div class="grid gauto">${S.cands.map(c=>{const r=ROLES[c.role],cnt=staffOf(c.role).length,
+    blk=S.staff.length>=sh.staff?'Plná kapacita predajne':(r.max&&cnt>=r.max)?'Maximum pre túto pozíciu':(r.req&&!S.eshop)?'Potrebuješ e-shop':'';
+    return `<div class="card"><div class="row"><div class="ico">${r.ico}</div><div class="grow"><h3 style="margin:0">${esc(c.name)}</h3><div class="small mut">${r.n} · ${c.age} r. · prax ${c.exp} r.</div></div></div>
+    <div style="margin:8px 0">${starsHTML(c.stars)}</div><p class="small mut" style="margin:0 0 10px">${r.d}</p>
+    <div class="row"><span class="price grow">${eur(c.wage)}/deň</span>${blk?`<span class="tag">${blk}</span>`:`<button class="btn s p" data-a="hire" data-id="${c.id}" ${S.cash<c.wage*2?'disabled':''}>Zamestnať</button>`}</div></div>`}).join('')||'<div class="empty">Momentálne nikto nehľadá prácu.</div>'}</div>`;
+}
+
+// ================== VIEW: MARKETING ==================
+function viewMkt(){
+  return `<h1>📣 Marketing</h1><p class="sub">Reklama zvyšuje počet zákazníkov v predajni a objednávok na e-shope. Kampane rovnakého typu sa nesčítavajú.</p>
+  <div class="grid gauto">${CAMPAIGNS.map(c=>{const a=S.camps.find(x=>x.id===c.id),lock=c.req==='eshop'&&!S.eshop;
+    return `<div class="card ${a?'glow':''} ${lock?'lock':''}"><div class="row"><div class="ico">${c.ico}</div><div class="grow"><h3 style="margin:0">${c.n}</h3><div class="small mut">${c.dur} ${c.dur===1?'deň':c.dur<5?'dni':'dní'}</div></div></div>
+    <p class="small mut">${c.d}</p><div class="row small wrap" style="gap:10px;margin-bottom:10px"><span>🏪 ${pct(c.shop-1)}</span><span>🌐 ${pct(c.eshop-1)}</span></div>
+    ${a?`<div class="small" data-cd="${a.until}" data-tot="${c.dur*DAY}"><div class="row"><span class="grow ok">Beží</span><b class="t">–</b></div><div class="bar g" style="margin-top:5px"><i></i></div></div>`
+    :lock?'<span class="tag">Potrebuješ e-shop</span>':`<div class="row"><span class="price grow">${eur(c.cost,0)}</span><button class="btn s p" data-a="camp" data-id="${c.id}" ${S.cash<c.cost?'disabled':''}>Spustiť</button></div>`}</div>`}).join('')}</div>
+  <h2>🌍 Trhové udalosti</h2><p class="small mut">Náhodne sa objavujú udalosti, ktoré menia dopyt alebo ceny u dodávateľov.</p>
+  <div class="list">${activeEvents().map(e=>`<div class="item"><div class="ico sm">${e.ico}</div><div class="grow"><div class="nm">${e.n}</div><div class="sp">${e.d}</div></div><span class="tag vi">aktívna</span></div>`).join('')||'<div class="empty small">Momentálne žiadna udalosť.</div>'}</div>`;
+}
+
+// ================== VIEW: ÚČTOVNÍCTVO ==================
+function viewAcc(){
+  const t=U.accTab;
+  const tabs=`<div class="chips">${[['sum','📊 Výsledovka'],['days','📅 Po dňoch'],['led','📒 Denník'],['tax','🏛️ Dane']].map(([k,n])=>`<button class="chip ${t===k?'on':''}" data-a="accTab" data-t="${k}">${n}${k==='tax'&&S.tax?' <span class="badge">1</span>':''}</button>`).join('')}</div>`;
+  let body='';
+  if(t==='sum'){
+    const w=S.days.slice(-7),sumW=k=>w.reduce((a,d)=>a+d[k],0)+S.cur[k];
+    const col=(rev,cogs,exp)=>`<td class="r">${eur(rev)}</td><td class="r">${eur(-cogs)}</td><td class="r ${rev-cogs>=0?'ok':'bad'}">${eur(rev-cogs)}</td><td class="r">${eur(-exp)}</td><td class="r ${rev-cogs-exp>=0?'ok':'bad'}"><b>${eur(rev-cogs-exp)}</b></td>`;
+    const expBy={};S.ledger.forEach(l=>{if(l.amt<0&&EXP_CATS.has(l.cat))expBy[l.cat]=(expBy[l.cat]||0)-l.amt});
+    body=`<div class="grid g4">
+      <div class="card kpi"><div class="k">Celkové tržby</div><div class="v">${eur(S.stats.revenue)}</div></div>
+      <div class="card kpi"><div class="k">Hrubý zisk</div><div class="v ok">${eur(S.stats.revenue-S.stats.cogs)}</div><div class="d mut">marža ${S.stats.revenue?Math.round((1-S.stats.cogs/S.stats.revenue)*100):0} %</div></div>
+      <div class="card kpi"><div class="k">Prevádzkové náklady</div><div class="v bad">${eur(S.stats.exp)}</div></div>
+      <div class="card kpi"><div class="k">Zaplatené dane</div><div class="v">${eur(S.stats.tax)}</div></div></div>
+      <div class="card" style="margin-top:12px"><h3>Výsledovka</h3><div class="tblw"><table class="tbl"><tr><th></th><th class="r">Tržby</th><th class="r">Náklady na tovar</th><th class="r">Hrubý zisk</th><th class="r">Prevádzka</th><th class="r">Čistý zisk</th></tr>
+      <tr><td>Dnes</td>${col(S.cur.rev,S.cur.cogs,S.cur.exp)}</tr>
+      <tr><td>7 dní</td>${col(sumW('rev'),sumW('cogs'),sumW('exp'))}</tr>
+      <tr><td>Celkovo</td>${col(S.stats.revenue,S.stats.cogs,S.stats.exp)}</tr></table></div></div>
+      <div class="card" style="margin-top:12px"><h3>Graf – 30 dní</h3><canvas id="chart2" style="width:100%;height:220px"></canvas>${legend}</div>
+      <div class="card" style="margin-top:12px"><h3>Štruktúra nákladov (posledné záznamy)</h3>${Object.entries(expBy).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const mx=Math.max(...Object.values(expBy));return `<div style="margin-top:8px"><div class="row small"><span class="grow">${k}</span><b>${eur(v)}</b></div><div class="bar b" style="margin-top:3px"><i style="width:${v/mx*100}%"></i></div></div>`}).join('')||'<div class="small mut">Zatiaľ žiadne náklady.</div>'}</div>`;
+  }else if(t==='days'){
+    const rows=[Object.assign({day:S.day,live:1},S.cur)].concat(S.days.slice().reverse());
+    body=`<div class="card"><div class="tblw"><table class="tbl"><tr><th>Deň</th><th class="r">Predajňa</th><th class="r">E-shop</th><th class="r">Tovar</th><th class="r">Prevádzka</th><th class="r">Zisk</th><th class="r">Ks</th></tr>
+    ${rows.map(d=>{const pr=d.rev-d.cogs-d.exp;return `<tr><td>${d.day}${d.live?' <span class="tag acc">dnes</span>':''}</td><td class="r">${eur(d.revShop)}</td><td class="r">${eur(d.revEshop)}</td><td class="r mut">${eur(-d.cogs)}</td><td class="r mut">${eur(-d.exp)}</td><td class="r ${pr>=0?'ok':'bad'}"><b>${eur(pr)}</b></td><td class="r">${d.sales}</td></tr>`}).join('')}</table></div></div>`;
+  }else if(t==='led'){
+    body=`<div class="card"><div class="tblw"><table class="tbl"><tr><th>Deň</th><th>Kategória</th><th>Popis</th><th class="r">Suma</th></tr>
+    ${S.ledger.slice(0,150).map(l=>`<tr><td>${l.day}</td><td><span class="tag ${l.amt>=0?'ok':''}">${l.cat}</span></td><td class="small">${esc(l.desc)}</td><td class="r ${l.amt>=0?'ok':'bad'}">${l.amt>=0?'+':''}${eur(l.amt)}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Prázdny denník.</td></tr>'}</table></div></div>`;
+  }else{
+    const acc=staffOf('uctovnik').length;
+    body=`<div class="card"><h3>Daň z príjmu právnických osôb</h3><p class="small mut">Každých 7 dní sa počíta daň zo zisku za týždeň: <b>10 %</b>, kým celkové tržby nepresiahnu 100 000 €, potom <b>21 %</b>. Priznanie treba podať do 2 dní, inak príde pokuta.</p>
+    ${acc?'<div class="alert b"><span>🧮</span><span>Účtovník podáva priznania automaticky a vďaka optimalizácii platíš o 12 % menej.</span></div>':''}
+    ${S.tax?`<div class="sep"></div><div class="row small"><span class="grow">Zisk za týždeň ${S.tax.week}</span><b>${eur(S.tax.profit)}</b></div><div class="row small"><span class="grow">Sadzba</span><b>${Math.round(S.tax.rate*100)} %</b></div>
+    <div class="row" style="margin:8px 0"><span class="grow">Daň na úhradu</span><span class="price" style="font-size:20px">${eur(S.tax.amt)}</span></div><div class="small warn" style="margin-bottom:10px">Termín: koniec dňa ${S.tax.due}</div>
+    <button class="btn p w" data-a="payTax">📝 Podať priznanie a zaplatiť</button>`:'<div class="small ok" style="margin-top:8px">✓ Momentálne nemáš žiadne nevybavené dane.</div>'}
+    <div class="sep"></div><div class="small mut">Ďalšie zúčtovanie: na konci dňa ${Math.ceil(S.day/7)*7}.</div></div>`;
+  }
+  return `<h1>🧾 Účtovníctvo</h1><p class="sub">Príjmy, výdavky, zisk a dane tvojej firmy.</p>${tabs}${body}`;
+}
+
+// ================== VIEW: NASTAVENIA / VIAC ==================
+function viewSet(){
+  return `<h1>⚙️ Nastavenia</h1>
+  <div class="card"><div class="list">
+    <button class="row" data-a="setT" data-k="sound" style="width:100%;text-align:left"><span class="grow">🔊 Zvuky</span><span class="toggle ${S.set.sound?'on':''}"></span></button>
+    <button class="row" data-a="setT" data-k="autoList" style="width:100%;text-align:left"><span class="grow">🏪 Nový tovar automaticky vystaviť v predajni</span><span class="toggle ${S.set.autoList?'on':''}"></span></button>
+  </div></div>
+  <h2>💾 Uloženie hry</h2>
+  <div class="card"><p class="small mut" style="margin-top:0">Hra sa ukladá automaticky v tomto prehliadači. Ak chceš hru preniesť na iné zariadenie, skopíruj si kód uloženia.</p>
+    <div class="row wrap"><button class="btn s" data-a="saveNow">Uložiť teraz</button><button class="btn s" data-a="exportSave">Kopírovať kód uloženia</button><button class="btn s" data-a="importSave">Načítať z kódu</button></div></div>
+  <h2>🏢 Firma</h2>
+  <div class="card small"><div>Firma: <b>${esc(S.company)} s.r.o.</b> · ${esc(S.city)}</div><div class="mut">Odvetvie: Elektronika · založená v hre pred ${S.day-1} dňami</div>
+  <div class="mut">Predané kusy: ${num(S.stats.sold)} · zložené PC: ${S.stats.pcBuilt}</div></div>
+  <h2>⚠️ Nebezpečná zóna</h2><button class="btn r" data-a="resetGame">Zmazať hru a začať odznova</button>
+  <p class="tiny mut" style="margin-top:20px">TechImpérium v${VERSION} · ceny sú orientačné podľa slovenských e-shopov</p>`;
+}
+function viewMore(){
+  const b=badges();
+  return `<h1>Viac</h1><div class="grid g2">${['pc','staff','mkt','acc','set'].map(id=>{const n=NAV.find(x=>x.id===id);
+    return `<button class="card hov" data-a="nav" data-v="${id}" style="text-align:left"><div style="font-size:30px">${n.i}</div><h3 style="margin:8px 0 0">${n.n}</h3>${b[id]?`<span class="badge" style="position:absolute;top:12px;right:12px">${b[id]}</span>`:''}</button>`}).join('')}</div>`;
+}
+
+// ================== OVLÁDANIE ==================
+const A={
+  nav:d=>nav(d.v),
+  closeModal:()=>closeModal(),
+  claim:d=>{const m=MISSIONS.find(x=>x.id===d.id);if(S.missions[m.id]!=='done')return;S.missions[m.id]='claimed';book('Odmeny',m.r,'Odmena za úlohu: '+m.n);floatCash(m.r);confetti();sfx('lvl');render()},
+  openSup:d=>{U.sup=d.id;U.cat='all';U.q='';U.cart={};nav('buy')},
+  backSup:()=>{if(Object.values(U.cart).some(q=>q>0)&&!confirm('Vyprázdniť košík?'))return;U.sup=null;U.cart={};render()},
+  cat:d=>{U.cat=d.c;render()},
+  cq:d=>{U.cart[d.id]=Math.max(0,(U.cart[d.id]||0)+(+d.d));render()},
+  clearCart:()=>{U.cart={};render()},
+  checkout:()=>openModal(checkoutHTML(false)),
+  express:d=>openModal(checkoutHTML(d.v==='1')),
+  placeOrder:d=>{
+    const sup=SUPPLIERS.find(s=>s.id===U.sup),ex=d.x==='1';
+    const cart=Object.entries(U.cart).filter(([,q])=>q>0);if(!cart.length)return;
+    const items=cart.map(([id,q])=>({id,qty:q,cost:buyPrice(P[id],sup,q)}));
+    const sub=r2(items.reduce((a,i)=>a+i.cost*i.qty,0)),cnt=items.reduce((a,i)=>a+i.qty,0),ship=sub>=500?0:6.9;
+    const tot=r2(sub+ship+(ex?19.9:0));if(S.cash<tot)return toast('Nedostatok peňazí.','bad','💸');
+    book('Nákup tovaru',-sub,`Objednávka u ${sup.n} (${cnt} ks)`);
+    if(ship)book('Doprava',-ship,'Doprava od dodávateľa');
+    if(ex)book('Doprava',-19.9,'Expresné doručenie');
+    const dur=(rnd(sup.ship[0],sup.ship[1])+Math.min(120,cnt*1.5))*(ex?.45:1);
+    S.shipments.push({id:S.seq++,sup:sup.id,items,start:Date.now(),eta:Date.now()+dur*1000,express:ex});
+    S.stats.purchases++;U.cart={};closeModal();floatCash(-tot);
+    toast(`Objednané! Tovar dorazí približne o ${Math.round(dur/60)} min.`,'ok','📦');save();render();
+  },
+  icat:d=>{U.icat=d.c;render()},
+  qp:d=>{const p=getP(d.id),iv=inv(d.id);iv.price=d.m==='mkt'?p.price:Math.max(.5,r2(iv.price*(+d.m)));render()},
+  tgl:d=>{
+    const iv=inv(d.id);
+    if(d.k==='shop'){
+      if(iv.shop){iv.shop=false;iv.qty+=iv.shelf;iv.shelf=0}
+      else{if(shopCount()>=shopDef().types)return toast(`Predajňa má miesto len pre ${shopDef().types} druhov tovaru. Zväčši ju alebo niečo stiahni.`,'warn','🧺');iv.shop=true}
+    }else{
+      if(!S.eshop)return toast('Najprv si založ e-shop.','warn','🌐');
+      if(iv.eshop)iv.eshop=false;
+      else{if(eshopCount()>=pkgDef().limit)return toast(`Balík ${pkgDef().n} dovoľuje max. ${pkgDef().limit} produktov. Prejdi na vyšší balík.`,'warn','🏷️');iv.eshop=true}
+    }
+    render();
+  },
+  serve:d=>serveCustomer(+d.id),
+  serveAll:()=>{S.queue.slice().forEach(c=>serveCustomer(c.id))},
+  fillAll:()=>{const mx=shopDef().shelf;let n=0;for(const iv of Object.values(S.inv))if(iv.shop){const m=Math.min(iv.qty,mx-iv.shelf);if(m>0){iv.qty-=m;iv.shelf+=m;n+=m}}
+    toast(n?`Doplnil si ${n} ks tovaru do regálov.`:'Nie je čo doplniť.',n?'ok':'','🧺');render()},
+  upShop:()=>{const nx=SHOPS[S.shopLvl+1];if(!nx||S.cash<nx.cost)return;
+    if(!confirm(`Presťahovať sa do „${nx.n}“ za ${eur(nx.cost,0)}? Nájom bude ${eur(nx.rent)}/deň.`))return;
+    book('Investície',-nx.cost,'Presťahovanie: '+nx.n);S.shopLvl++;confetti();sfx('lvl');toast(`Vitaj v novej predajni: <b>${nx.n}</b>!`,'vi','🏗️');save();render()},
+  wizStart:()=>{U.wiz={step:1,pkg:'basic',name:S.company,domain:slug(S.company)+'.sk',ico:String(rint(50000000,59999999)),c1:0,c2:0,c3:0,signed:false};renderWiz()},
+  wizPkg:d=>{U.wiz.pkg=d.id;renderWiz()},
+  wizNext:()=>{U.wiz.step=2;renderWiz()},
+  wizNext2:()=>{const n=$('#wName').value.trim(),dm=$('#wDom').value.trim().toLowerCase().replace(/^www\./,'');
+    if(n.length<2)return toast('Zadaj názov e-shopu.','warn','✏️');
+    if(!/^[a-z0-9-]+\.[a-z]{2,}$/.test(dm))return toast('Doména musí vyzerať napr. mojshop.sk','warn','🌐');
+    U.wiz.name=n;U.wiz.domain=dm;U.wiz.step=3;renderWiz()},
+  wizBack:()=>{U.wiz.step--;renderWiz()},
+  wizChk:d=>{U.wiz[d.k]=U.wiz[d.k]?0:1;const sc=$('#modal .sheet').scrollTop;renderWiz();$('#modal .sheet').scrollTop=sc},
+  sigClear:()=>{U.wiz.signed=false;U.wiz.sigData=null;const sc=$('#modal .sheet').scrollTop;renderWiz();$('#modal .sheet').scrollTop=sc},
+  wizSign:()=>{
+    const w=U.wiz,p=PKGS.find(x=>x.id===w.pkg);if(S.cash<p.setup)return;
+    book('Investície',-p.setup,`Zriadenie e-shopu (${p.n})`);
+    w.step=4;renderWiz();
+    const msgs=['Overujem zmluvu…','Registrujem doménu '+w.domain+'…','Nastavujem platobnú bránu…','Napájam kuriérov…','Spúšťam e-shop…'];
+    msgs.forEach((m,i)=>setTimeout(()=>{const el=$('#wizMsg');if(el)el.textContent=m},i*600));
+    setTimeout(()=>{S.eshop={name:w.name,domain:w.domain,pkg:w.pkg,created:S.day};w.step=5;renderWiz();confetti();sfx('lvl');save();render()},msgs.length*600);
+  },
+  wizDone:()=>{closeModal();nav('inv')},
+  upPkg:d=>{const p=PKGS.find(x=>x.id===d.id);if(S.cash<p.setup)return;
+    if(!confirm(`Prejsť na balík ${p.n}? Jednorazovo ${eur(p.setup,0)}, potom ${eur(p.fee,0)}/deň.`))return;
+    book('Investície',-p.setup,'Upgrade e-shopu na '+p.n);S.eshop.pkg=p.id;confetti();toast(`E-shop teraz beží na balíku <b>${p.n}</b>.`,'vi','🚀');save();render()},
+  ship:d=>shipOrder(+d.id),
+  shipAll:()=>S.orders.slice().forEach(o=>shipOrder(o.id)),
+  pcClear:()=>{U.pc={};render()},
+  build:()=>{
+    const chk=pcCheck();if(chk.err.length)return;
+    for(const [k] of PC_SLOTS){const id=U.pc[k];if(id&&(!S.inv[id]||S.inv[id].qty<1))return toast('Niektorý komponent už nemáš na sklade.','bad','⚠️')}
+    const v=pcValue(),perf=Math.round(chk.cpu.x.perf*.3+chk.gpu.x.perf*.7),tier=tierOf(perf);
+    const parts=PC_SLOTS.map(([k])=>U.pc[k]).filter(Boolean);
+    const key='pc-'+parts.join('_').replace(/[^a-z0-9_-]/gi,'');
+    if(!S.custom[key]){
+      const cpuN=chk.cpu.name.replace(/^(Ryzen|Core) /,''),gpuN=chk.gpu.name.match(/(RTX|RX|Arc)\s?\S+(\s(Ti|XT))?/);
+      S.custom[key]={id:key,cat:'pcbuild',brand:S.company,name:`${tier} PC · ${cpuN} · ${gpuN?gpuN[0]:chk.gpu.name}`,price:v.val,pop:4,x:{perf,tier,parts}};
+    }
+    parts.forEach(id=>S.inv[id].qty--);
+    const t=staffOf('technik').length?20:60;
+    S.builds.push({id:S.seq++,pid:key,cost:r2(v.cost),start:S.T,end:S.T+t});
+    if(!S.inv[key])inv(key);
+    toast('Technik sa pustil do skladania…','','🔧');save();render();
+  },
+  hire:d=>{
+    const c=S.cands.find(x=>x.id===+d.id);if(!c)return;const fee=c.wage*2;if(S.cash<fee)return;
+    book('Nábor',-fee,`Nábor: ${c.name} (${ROLES[c.role].n})`);
+    S.staff.push({id:c.id,role:c.role,name:c.name,stars:c.stars,age:c.age,wage:c.wage,since:S.day});
+    S.cands=S.cands.filter(x=>x!==c);toast(`<b>${esc(c.name)}</b> nastúpil(a) ako ${ROLES[c.role].n.toLowerCase()}.`,'ok','🤝');save();render()},
+  fire:d=>{const s=S.staff.find(x=>x.id===+d.id);if(!s||!confirm(`Naozaj prepustiť ${s.name}? Dostane odstupné vo výške 3 denných miezd.`))return;
+    book('Mzdy',-s.wage*3,'Odstupné: '+s.name);S.staff=S.staff.filter(x=>x!==s);render()},
+  refreshCands:()=>{if(S.cash<80)return;book('Nábor',-80,'Inzerát na pracovnom portáli');genCands();S.candDay=S.day+2;render()},
+  camp:d=>{const c=CAMPAIGNS.find(x=>x.id===d.id);if(S.cash<c.cost||S.camps.some(x=>x.id===c.id))return;
+    book('Marketing',-c.cost,'Kampaň: '+c.n);S.camps.push({id:c.id,until:S.T+c.dur*DAY});toast(`Kampaň <b>${c.n}</b> spustená!`,'vi',c.ico);render()},
+  accTab:d=>{U.accTab=d.t;render()},
+  payTax:()=>{if(!S.tax)return;book('Dane',-S.tax.amt,`Daň z príjmu (týždeň ${S.tax.week})`);S.stats.tax+=S.tax.amt;S.tax=null;S.rating=clamp(S.rating+.03,1,5);toast('Daňové priznanie podané a daň zaplatená.','ok','🏛️');render()},
+  setT:d=>{S.set[d.k]=!S.set[d.k];render()},
+  saveNow:()=>{save();toast('Hra uložená.','ok','💾')},
+  exportSave:()=>{save();const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+    openModal(`<h2 style="margin-top:0">💾 Kód uloženia</h2><p class="small mut">Skopíruj si tento kód a ulož ho napr. do Poznámok.</p><textarea class="inp" id="saveCode" rows="6" readonly>${code}</textarea><button class="btn p w" style="margin-top:10px" data-a="copyCode">Kopírovať</button>`)},
+  copyCode:()=>{const t=$('#saveCode');t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('Skopírované.','ok','📋'),()=>document.execCommand('copy'))}catch(e){document.execCommand('copy')}},
+  importSave:()=>openModal(`<h2 style="margin-top:0">📥 Načítať hru</h2><p class="small mut">Vlož kód uloženia. Aktuálna hra sa prepíše.</p><textarea class="inp" id="loadCode" rows="6"></textarea><button class="btn p w" style="margin-top:10px" data-a="doImport">Načítať</button>`),
+  doImport:()=>{try{const s=JSON.parse(decodeURIComponent(escape(atob($('#loadCode').value.trim()))));if(!s.company||!s.inv)throw 0;localStorage.setItem(SAVE_KEY,JSON.stringify(s));S=loadSave();closeModal();toast('Hra načítaná.','ok','📥');nav('dash')}catch(e){toast('Neplatný kód uloženia.','bad','⚠️')}},
+  resetGame:()=>{if(!confirm('Naozaj zmazať celú hru? Toto sa nedá vrátiť.'))return;localStorage.removeItem(SAVE_KEY);location.reload()},
+  restart:()=>{location.reload()},
+  // štart
+  stNew:()=>{if(loadSave()&&!confirm('Máš rozohranú hru. Nová hra ju prepíše. Pokračovať?'))return;U.startMode='ind';renderStart()},
+  stCont:()=>{S=loadSave();if(!S)return;enterGame(false)},
+  stInd:d=>{const i=INDUSTRIES.find(x=>x.id===d.id);if(!i.on)return toast(`${i.n} – toto odvetvie pripravujeme.`,'','🚧');U.newInd=i.id;U.startMode='form';renderStart()},
+  stBack:()=>{U.startMode=U.startMode==='form'?'ind':'home';renderStart()},
+  stFound:()=>{const n=$('#stName').value.trim();if(n.length<2)return toast('Zadaj názov firmy.','warn','✏️');
+    S=newState(n.slice(0,28),$('#stCity').value);genCands();S.candDay=3;save();enterGame(true)},
+};
+const slug=s=>(s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'mojshop').slice(0,24);
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const f=A[el.dataset.a];if(f){e.preventDefault();f(el.dataset,el)}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;if(!el.dataset||!el.dataset.ch||!S)return;
+  const k=el.dataset.ch;
+  if(k==='price'){const v=parseFloat(String(el.value).replace(',','.'));if(v>0){inv(el.dataset.id).price=r2(v)}el.blur();render()}
+  else if(k==='isort'){U.isort=el.value;render()}
+  else if(k==='pc'){if(el.value)U.pc[el.dataset.k]=el.value;else delete U.pc[el.dataset.k];el.blur();render()}
+});
+document.addEventListener('input',e=>{
+  const el=e.target;if(!el.dataset||!el.dataset.in)return;
+  U[el.dataset.in]=el.value;const id=el.id,pos=el.selectionStart;
+  render();const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.ch==='price')e.target.blur()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else lastTick=performance.now()});
+window.addEventListener('pagehide',save);
+window.addEventListener('resize',()=>{const c=$('#chart')||$('#chart2');if(c&&S)drawChart(c,c.id==='chart2'?30:14)});
+
+// ================== ŠTART ==================
+function renderStart(){
+  const st=$('#start'),sv=loadSave();
+  let h='';
+  if(U.startMode==='home'){
+    h=`<div class="st-logo">⚡</div><h1 class="st-title">TechImpérium</h1><p class="mut" style="margin:6px 0 28px">Podnikateľský simulátor · vybuduj elektro impérium od malej predajne po veľký e-shop</p>
+    <div style="max-width:340px;margin:0 auto" class="list">
+    ${sv?`<button class="btn p w" style="padding:15px" data-a="stCont">▶ Pokračovať<span class="small" style="opacity:.8;font-weight:600">· ${esc(sv.company)} · deň ${sv.day}</span></button><button class="btn w" data-a="stNew">Nová hra</button>`
+    :`<button class="btn p w" style="padding:16px;font-size:17px" data-a="stNew">▶ Hrať</button>`}</div>
+    <p class="tiny mut" style="margin-top:30px">Hra sa ukladá automaticky · funguje na mobile aj počítači</p>`;
+  }else if(U.startMode==='ind'){
+    h=`<h1 style="font-size:28px">Ako chceš podnikať?</h1><p class="mut" style="margin-bottom:20px">Vyber si odvetvie, v ktorom založíš firmu.</p>
+    <div class="grid g3" style="text-align:left">${INDUSTRIES.map(i=>`<div class="card hov ind ${i.on?'':'lock'}" data-a="stInd" data-id="${i.id}"><div style="font-size:34px">${i.ico}</div><h3 style="margin:8px 0 4px">${i.n}</h3><div class="small mut">${i.d}</div>${i.on?'<span class="tag ok" style="margin-top:8px">Dostupné</span>':'<span class="tag" style="margin-top:8px">🚧 Čoskoro</span>'}</div>`).join('')}</div>
+    <button class="btn" style="margin-top:18px" data-a="stBack">← Späť</button>`;
+  }else{
+    h=`<div style="font-size:50px">💻</div><h1 style="font-size:28px;margin:6px 0">Založ si firmu</h1><p class="mut">Odvetvie: Elektronika · štartovací kapitál <b>6 000 €</b></p>
+    <div class="card" style="text-align:left;max-width:420px;margin:18px auto 0">
+      <label class="small mut">Názov firmy</label><input class="inp" id="stName" maxlength="28" placeholder="napr. TechPoint" style="margin:4px 0 14px">
+      <label class="small mut">Mesto</label><select class="inp" id="stCity" style="margin-top:4px">${CITIES.map(c=>`<option>${c}</option>`).join('')}</select>
+      <button class="btn p w" style="margin-top:18px;padding:14px" data-a="stFound">🚀 Založiť firmu</button></div>
+    <button class="btn" style="margin-top:14px" data-a="stBack">← Späť</button>`;
+  }
+  st.innerHTML=`<div class="st-box">${h}</div>`;st.classList.remove('hidden');
+}
+function enterGame(fresh){
+  $('#start').classList.add('hidden');$('#app').classList.remove('hidden');
+  lastTick=performance.now();
+  // zásielky, ktoré dorazili kým si bol preč
+  if(!fresh){const n=S.shipments.filter(s=>Date.now()>=s.eta).length;if(n)setTimeout(()=>toast(`Kým si bol preč, dorazilo ${n} zásielok.`,'ok','🚚'),600)}
+  nav('dash');
+  if(fresh)openModal(`<div style="text-align:center"><div style="font-size:56px">🏪</div><h1>Vitaj v podnikaní!</h1><p class="mut">Firma <b>${esc(S.company)} s.r.o.</b> má na účte 6 000 € a malú predajňu v meste ${esc(S.city)}.</p></div>
+    <div class="list small" style="margin:14px 0">
+      <div class="row"><span class="ico sm">🚚</span><span class="grow"><b>1. Nakúp tovar</b> od dodávateľa – doručenie trvá pár minút.</span></div>
+      <div class="row"><span class="ico sm">🏷️</span><span class="grow"><b>2. Nastav ceny</b> v sklade – drahý tovar sa predáva pomaly.</span></div>
+      <div class="row"><span class="ico sm">🧺</span><span class="grow"><b>3. Doplň regály</b> a obsluhuj zákazníkov pri pokladni.</span></div>
+      <div class="row"><span class="ico sm">📈</span><span class="grow"><b>4. Rasti</b> – zamestnanci, väčšia predajňa, e-shop, PC zostavy.</span></div>
+    </div><div class="small mut" style="margin-bottom:14px">⏱️ 1 herný deň = 3 minúty. Na konci dňa sa platí nájom a mzdy.</div>
+    <button class="btn p w" data-a="closeModal">Poďme na to!</button>`);
+  save();
+}
+function init(){
+  setInterval(loop,1000);
+  renderStart();
+}
+init();
+
+</script>
+</body>
+</html>
