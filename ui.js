@@ -26,6 +26,7 @@ var UI = {
   boot() {
     document.addEventListener('click', UI.onClick);
     document.addEventListener('change', UI.onChange);
+    ['pointerdown', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, () => { UI.touchT = performance.now(); }, { passive: true }));
     UI.title(E.load());
   },
   title(s) {
@@ -71,8 +72,8 @@ var UI = {
     UI.acc = (UI.acc || 0) + dt;
     if (UI.acc >= 1) {
       UI.acc = 0;
-      const a = document.activeElement;
-      if (!(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT'))) UI.render(true);
+      const a = document.activeElement, touching = now - (UI.touchT || 0) < 900;
+      if (!touching && !(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT'))) UI.render(true);
       if (UI.tab === 'mapa') MAP.update();
     }
   },
@@ -364,7 +365,8 @@ var MAP = {
   tiles() {
     if (!MAP.map) return;
     if (MAP.layer) MAP.map.removeLayer(MAP.layer);
-    MAP.layer = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${S.light ? 'light_all' : 'dark_all'}/{z}/{x}/{y}{r}.png`, { maxZoom: 12, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(MAP.map);
+    const base = S.light ? 'World_Light_Gray_Base' : 'World_Dark_Gray_Base';
+    MAP.layer = L.tileLayer(`https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/${base}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 12, attribution: 'Tiles © Esri' }).addTo(MAP.map);
   },
   destroy() { if (MAP.map) { MAP.map.remove(); MAP.map = null; } },
   zoom(k) { if (MAP.map) MAP.map.setView(MAP.VIEWS[k][0], MAP.VIEWS[k][1]); },
