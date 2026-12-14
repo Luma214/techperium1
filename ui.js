@@ -52,7 +52,7 @@ var UI = {
         <div class="tb-sun" id="sun">☀️</div><div class="tb-date"><b id="tbDate"></b><small id="tbTime"></small></div>
         <div class="tb-cash"><b id="tbCash"></b><small id="tbNw"></small></div>
         <div class="spd" id="spd">${[0, 1, 2, 5, 10].map(s => `<button data-act="speed" data-a="${s}">${s ? s + '×' : '⏸'}</button>`).join('')}</div></div></header>
-      <div id="wrap"><nav id="nav">${[['home', '🏠', 'Prehľad'], ['mapa', '🗺️', 'Mapa'], ['firmy', '🏢', 'Firmy'], ['eshop', '🛒', 'E-shop'], ['log', '📦', 'Logistika'], ['peniaze', '🏦', 'Peniaze'], ['ciele', '🏆', 'Ciele']]
+      <div id="wrap"><nav id="nav">${[['home', '🏠', 'Prehľad'], ['mapa', '🗺️', 'Mapa'], ['firmy', '🏢', 'Firmy'], ['eshop', '🛒', 'E-shop'], ['tim', '👔', 'Tím'], ['log', '📦', 'Sklady'], ['peniaze', '🏦', 'Peniaze'], ['ciele', '🏆', 'Ciele']]
         .map(([id, e, n]) => `<button data-act="tab" data-a="${id}" id="nav_${id}"><i>${e}</i>${n}<span class="dot hidden" id="dot_${id}"></span></button>`).join('')}</nav>
       <main id="main"></main></div><div id="ticker" class="hidden"></div>`;
     UI.render();
