@@ -1,374 +1,253 @@
-// TechImpérium 2.0 – dáta hry: odvetvia, produkty, vylepšenia, majetok, úspechy, udalosti.
-// Nové odvetvie = pridať jeden blok do ODV (rovnaký tvar ako ostatné).
+// TechImpérium 3.0 – odvetvia, úrovne, vylepšenia, sklady.
+// Produkt: [id, názov, ikonka, nákupná cena €, predajná cena €, váha dopytu, od úrovne (1–10), služba bez skladu]
+// Dopyt sa dopočíta automaticky (D.calibrate), aby každé odvetvie bolo vyvážené.
 var D = {};
-D.VERSION = '2.0';
+D.VERSION = '3.0';
 D.RELEASE = '14. 12. 2026';
 
-// produkt: id, názov, ikonka, nákupná cena, predajná cena, dopyt (ks/deň na 1. úrovni), od úrovne, služba (bez skladu)
-function P(id, n, e, cost, price, dem, lvl, svc) { return { id, n, e, cost, price, dem, lvl: lvl || 1, svc: !!svc }; }
-// vylepšenie: id, názov, ikonka, cena, od úrovne, popis, efekt {dem, cap, price, rep, stock}
-function U(id, n, e, cost, lvl, d, eff) { return { id, n, e, cost, lvl, d, eff }; }
-
 D.GROUPS = [
-  { id: 'gastro', n: 'Gastro', e: '🍽️' },
-  { id: 'sluzby', n: 'Služby', e: '🛠️' },
-  { id: 'vyroba', n: 'Výroba a farma', e: '🏭' },
-  { id: 'obchod', n: 'Obchod', e: '🛍️' },
+  ['gastro', 'Gastro', '🍽️'], ['sluzby', 'Služby', '🛠️'], ['turizmus', 'Turizmus a zábava', '🏨'], ['vyroba', 'Výroba a farma', '🌾'],
+  ['obchod', 'Obchod', '🛍️'], ['priemysel', 'Priemysel a stavby', '🏗️'], ['tech', 'Tech a financie', '💻'], ['mega', 'Mega biznis', '🚀'],
+];
+// tier: 0 študent, 1 malý biznis, 2 stredný, 3 veľký, 4 korporácia, 5 megakorporácia
+D.TIER = [
+  { n: 'Študentský biznis', ratio: 0.9 }, { n: 'Malý biznis', ratio: 0.16 }, { n: 'Stredná firma', ratio: 0.1 },
+  { n: 'Veľká firma', ratio: 0.07 }, { n: 'Korporácia', ratio: 0.05 }, { n: 'Megakorporácia', ratio: 0.035 },
 ];
 
 D.ODV = [
-  {
-    id: 'kaviaren', n: 'Kaviareň', e: '☕', g: 'gastro', stock: 'Suroviny', start: 3000,
-    d: 'Káva, koláče a brunch. Lacný štart, rýchle tržby, nízke marže na kus.',
-    staff: { n: 'Barista', e: '🧑‍🍳', wage: 1150, cap: 60 }, own: 55,
-    lv: [
-      { n: 'Kávový stánok', cost: 0, rent: 350, dem: 1 },
-      { n: 'Malá kaviareň', cost: 5000, rent: 900, dem: 2.2 },
-      { n: 'Kaviareň s terasou', cost: 44000, rent: 2100, dem: 4.2 },
-      { n: 'Kaviareň v centre', cost: 242000, rent: 4800, dem: 7.5 },
-      { n: 'Sieť kaviarní', cost: 859000, rent: 10500, dem: 12 },
-    ],
-    p: [
-      P('espr', 'Espresso', '☕', 0.35, 1.9, 30), P('capp', 'Cappuccino', '🥛', 0.55, 2.7, 24), P('kolac', 'Domáci koláč', '🍰', 0.9, 2.9, 14),
-      P('ice', 'Ľadová káva', '🧊', 0.7, 3.6, 14, 2), P('bag', 'Bageta', '🥖', 1.4, 4.3, 16, 2),
-      P('smo', 'Smoothie', '🥤', 1.2, 4.5, 12, 3), P('brun', 'Brunch', '🍳', 3.2, 9.9, 12, 3),
-      P('zrn', 'Zrnková káva 1 kg', '🫘', 6, 16, 7, 4), P('cat', 'Firemný catering', '🎉', 45, 140, 1.5, 5),
-    ],
-    u: [
-      U('mach', 'Profi kávovar', '⚙️', 2500, 1, '+20 % kapacita', { cap: 0.2 }),
-      U('wifi', 'Wi-Fi a zásuvky', '📶', 800, 1, '+10 % zákazníkov', { dem: 0.1 }),
-      U('ig', 'Instagram reklama', '📸', 3000, 1, '+15 % zákazníkov', { dem: 0.15 }),
-      U('loy', 'Vernostné karty', '💳', 2000, 1, '+5 % zákazníkov, +8 reputácia', { dem: 0.05, rep: 8 }),
-      U('ter', 'Letná terasa', '⛱️', 12000, 2, '+20 % zákazníkov', { dem: 0.2 }),
-      U('bar', 'Baristický kurz', '🎓', 6000, 2, 'Môžeš mať o 8 % vyššie ceny', { price: 0.08 }),
-      U('wolt', 'Rozvoz cez Wolt', '🛵', 15000, 3, '+25 % zákazníkov', { dem: 0.25 }),
-      U('roast', 'Vlastná pražiareň', '🔥', 60000, 4, 'Ceny +10 %, sklad +2 dni', { price: 0.1, stock: 2 }),
-    ],
-    rv: [['Coffee Point', 1], ['Kávička u Evky', 1.6], ['Starbucks', 4]],
-  },
-  {
-    id: 'pizzeria', n: 'Pizzeria', e: '🍕', g: 'gastro', stock: 'Suroviny', start: 5000,
-    d: 'Pizza, cestoviny a rozvoz. Vyššie ceny na objednávku, potrebuješ kuchárov.',
-    staff: { n: 'Pizzaiolo', e: '👨‍🍳', wage: 1250, cap: 32 }, own: 30,
-    lv: [
-      { n: 'Pizza okienko', cost: 0, rent: 500, dem: 1 },
-      { n: 'Malá pizzeria', cost: 6000, rent: 1200, dem: 2.2 },
-      { n: 'Pizzeria s rozvozom', cost: 58000, rent: 2700, dem: 4.2 },
-      { n: 'Reštaurácia', cost: 270000, rent: 5800, dem: 7.5 },
-      { n: 'Sieť pizzerií', cost: 878000, rent: 12500, dem: 12 },
-    ],
-    p: [
-      P('marg', 'Margherita', '🍕', 2, 7.5, 12), P('sal', 'Salámová pizza', '🍕', 2.6, 8.9, 10), P('kof', 'Kofola', '🥤', 0.5, 2.2, 14),
-      P('quat', 'Quattro formaggi', '🧀', 3.3, 10.5, 8, 2), P('calz', 'Calzone', '🥟', 3, 9.9, 6, 2), P('tir', 'Tiramisu', '🍮', 1.3, 4.5, 7, 2),
-      P('pasta', 'Cestoviny', '🍝', 2.4, 9, 9, 3), P('burg', 'Burger', '🍔', 3.5, 11.5, 9, 3),
-      P('vino', 'Fľaša vína', '🍷', 2.5, 9, 5, 4), P('osl', 'Oslava (balík)', '🎂', 120, 380, 0.8, 5),
-    ],
-    u: [
-      U('pec', 'Pec na drevo', '🔥', 6000, 1, 'Ceny +8 %', { price: 0.08 }),
-      U('flyer', 'Letáky po meste', '📰', 900, 1, '+10 % zákazníkov', { dem: 0.1 }),
-      U('menu', 'Obedové menu', '🍽️', 2500, 1, '+15 % zákazníkov', { dem: 0.15 }),
-      U('roz', 'Vlastný rozvoz', '🛵', 9000, 2, '+25 % zákazníkov', { dem: 0.25 }),
-      U('kuch', 'Väčšia kuchyňa', '🧑‍🍳', 14000, 2, '+25 % kapacita', { cap: 0.25 }),
-      U('app', 'Objednávková appka', '📱', 20000, 3, '+20 % zákazníkov, +5 reputácia', { dem: 0.2, rep: 5 }),
-      U('chef', 'Talianský šéfkuchár', '🇮🇹', 45000, 4, 'Ceny +12 %, +10 reputácia', { price: 0.12, rep: 10 }),
-      U('chlad', 'Veľký chladiaci box', '❄️', 8000, 2, 'Sklad +2 dni', { stock: 2 }),
-    ],
-    rv: [['Pizza Mama', 1], ['Don Corleone', 1.8], ['Domino\'s', 4]],
-  },
-  {
-    id: 'autoservis', n: 'Autoservis', e: '🔧', g: 'sluzby', stock: 'Diely a materiál', start: 6000,
-    d: 'Oleje, pneumatiky, brzdy. Málo zákazníkov, ale každá zákazka sa oplatí.',
-    staff: { n: 'Mechanik', e: '🧑‍🔧', wage: 1450, cap: 5 }, own: 5,
-    lv: [
-      { n: 'Garáž', cost: 0, rent: 400, dem: 1 },
-      { n: 'Dielňa', cost: 13000, rent: 1100, dem: 2.2 },
-      { n: 'Autoservis', cost: 87000, rent: 2600, dem: 4.2 },
-      { n: 'Autocentrum', cost: 465000, rent: 5500, dem: 7.5 },
-      { n: 'Sieť servisov', cost: 1470000, rent: 12000, dem: 12 },
-    ],
-    p: [
-      P('olej', 'Výmena oleja', '🛢️', 28, 75, 1.6), P('pneu', 'Prezutie pneumatík', '🛞', 6, 40, 2.2), P('brzd', 'Brzdy', '🛑', 45, 140, 0.7),
-      P('diag', 'Diagnostika', '💻', 3, 35, 1.2, 2, true), P('stk', 'Príprava na STK', '📋', 10, 60, 0.9, 2), P('klima', 'Plnenie klímy', '❄️', 15, 65, 1, 2),
-      P('rozv', 'Rozvody', '⚙️', 120, 380, 0.4, 3), P('karo', 'Karoséria a lak', '🎨', 150, 520, 0.35, 3),
-      P('det', 'Detailing', '✨', 25, 140, 0.7, 4), P('ojaz', 'Predaj ojazdeného auta', '🚗', 6500, 8200, 0.12, 5),
-    ],
-    u: [
-      U('zdvih', 'Druhý zdvihák', '🏗️', 4000, 1, '+25 % kapacita', { cap: 0.25 }),
-      U('google', 'Google profil a recenzie', '⭐', 600, 1, '+10 % zákazníkov, +5 reputácia', { dem: 0.1, rep: 5 }),
-      U('nahr', 'Náhradné auto', '🚙', 7000, 1, '+15 % zákazníkov', { dem: 0.15 }),
-      U('tester', 'Profi diagnostika', '🔌', 9000, 2, 'Ceny +8 %', { price: 0.08 }),
-      U('sklad', 'Sklad dielov', '📦', 6000, 2, 'Sklad +3 dni', { stock: 3 }),
-      U('flot', 'Zmluvy s firmami', '🤝', 18000, 3, '+25 % zákazníkov', { dem: 0.25 }),
-      U('lak', 'Lakovacia komora', '🎨', 40000, 3, 'Ceny +10 %, +15 % kapacita', { price: 0.1, cap: 0.15 }),
-      U('znac', 'Autorizácia značky', '🏅', 90000, 4, '+20 % zákazníkov, +10 reputácia', { dem: 0.2, rep: 10 }),
-    ],
-    rv: [['Garáž u Jana', 1], ['AutoFix', 2], ['Bosch Car Service', 4]],
-  },
-  {
-    id: 'fitko', n: 'Fitko', e: '🏋️', g: 'sluzby', stock: 'Doplnky', start: 8000,
-    d: 'Vstupy, permanentky a tréningy. Väčšina sú služby – skoro žiadny sklad.',
-    staff: { n: 'Tréner', e: '🏃', wage: 1200, cap: 45 }, own: 40,
-    lv: [
-      { n: 'Garážové fitko', cost: 0, rent: 600, dem: 1 },
-      { n: 'Fitness štúdio', cost: 9000, rent: 1500, dem: 2.2 },
-      { n: 'Fitness centrum', cost: 57000, rent: 3400, dem: 4.2 },
-      { n: 'Wellness a fitness', cost: 252000, rent: 7200, dem: 7.5 },
-      { n: 'Sieť fitiek', cost: 895000, rent: 14500, dem: 12 },
-    ],
-    p: [
-      P('vstup', 'Jednorazový vstup', '🎟️', 0.3, 4.5, 20, 1, true), P('perm', 'Mesačná permanentka', '📅', 1, 39, 1.3, 1, true), P('shake', 'Proteínový shake', '🥤', 1, 3.5, 8),
-      P('pt', 'Osobný tréning', '💪', 0, 30, 1, 2, true), P('lek', 'Skupinová lekcia', '🧘', 0.2, 7, 8, 2, true),
-      P('sauna', 'Sauna', '🧖', 0.8, 8, 6, 3, true), P('dopl', 'Výživové doplnky', '💊', 12, 29, 3, 3),
-      P('mas', 'Masáž', '💆', 3, 35, 2, 4, true), P('online', 'Online program', '📲', 0, 19, 4, 5, true),
-    ],
-    u: [
-      U('stroje', 'Nové stroje', '🏋️', 5000, 1, '+15 % zákazníkov', { dem: 0.15 }),
-      U('hud', 'Ozvučenie a svetlá', '🎵', 1200, 1, '+8 % zákazníkov, +4 reputácia', { dem: 0.08, rep: 4 }),
-      U('nonstop', 'Otvorené nonstop (čipy)', '🔑', 7000, 1, '+20 % kapacita', { cap: 0.2 }),
-      U('satne', 'Luxusné šatne', '🚿', 10000, 2, 'Ceny +8 %', { price: 0.08 }),
-      U('tiktok', 'TikTok s trénermi', '🎬', 6000, 2, '+20 % zákazníkov', { dem: 0.2 }),
-      U('bazen', 'Bazén', '🏊', 60000, 3, '+20 % zákazníkov, ceny +6 %', { dem: 0.2, price: 0.06 }),
-      U('app', 'Rezervačná appka', '📱', 15000, 3, '+20 % kapacita', { cap: 0.2 }),
-      U('celeb', 'Známy fitness tréner', '🌟', 50000, 4, '+15 % zákazníkov, +12 reputácia', { dem: 0.15, rep: 12 }),
-    ],
-    rv: [['Gym Rocky', 1], ['FitZone', 2], ['Golem Club', 4]],
-  },
-  {
-    id: 'farma', n: 'Farma', e: '🚜', g: 'vyroba', stock: 'Osivo a krmivo', start: 7000,
-    d: 'Vajcia, zemiaky, mlieko až po export obilia. Stabilný a pokojný biznis.',
-    staff: { n: 'Farmár', e: '👨‍🌾', wage: 1100, cap: 28 }, own: 26,
-    lv: [
-      { n: 'Záhumienok', cost: 0, rent: 250, dem: 1 },
-      { n: 'Malá farma', cost: 6000, rent: 700, dem: 2.2 },
-      { n: 'Rodinná farma', cost: 35000, rent: 1800, dem: 4.2 },
-      { n: 'Agro družstvo', cost: 168000, rent: 4400, dem: 7.5 },
-      { n: 'Agro holding', cost: 587000, rent: 9800, dem: 12 },
-    ],
-    p: [
-      P('vaj', 'Vajcia (30 ks)', '🥚', 3, 7.5, 8), P('zem', 'Zemiaky (10 kg)', '🥔', 2.2, 6, 7), P('zel', 'Bedňa zeleniny', '🥬', 3, 9, 5),
-      P('mlie', 'Mlieko (10 l)', '🥛', 3.5, 10, 6, 2), P('med', 'Med', '🍯', 3.5, 9, 4, 2),
-      P('syr', 'Domáci syr', '🧀', 3, 9, 6, 3), P('hov', 'Hovädzie (5 kg)', '🥩', 30, 62, 1.6, 3),
-      P('jah', 'Jahody (bedňa)', '🍓', 6, 16, 4, 4), P('obil', 'Obilie (tona)', '🌾', 150, 240, 0.35, 5),
-    ],
-    u: [
-      U('trak', 'Starší traktor', '🚜', 5000, 1, '+25 % kapacita', { cap: 0.25 }),
-      U('trh', 'Stánok na trhu', '🧺', 1500, 1, '+12 % zákazníkov', { dem: 0.12 }),
-      U('bio', 'BIO certifikát', '🌱', 6000, 1, 'Ceny +10 %', { price: 0.1 }),
-      U('chlad', 'Chladiareň', '❄️', 8000, 2, 'Sklad +3 dni', { stock: 3 }),
-      U('rest', 'Zmluvy s reštauráciami', '🤝', 12000, 2, '+20 % zákazníkov', { dem: 0.2 }),
-      U('fol', 'Fóliovníky', '🏕️', 20000, 3, '+20 % kapacita, +10 % zákazníkov', { cap: 0.2, dem: 0.1 }),
-      U('dron', 'Drony a GPS', '🛰️', 45000, 4, '+25 % kapacita', { cap: 0.25 }),
-      U('reta', 'Dodávky do Tesca', '🏬', 80000, 4, '+30 % zákazníkov', { dem: 0.3 }),
-    ],
-    rv: [['Farma Kováč', 1], ['Agro Zemplín', 2], ['Agrofert', 5]],
-  },
-  {
-    id: 'pekaren', n: 'Pekáreň', e: '🥖', g: 'vyroba', stock: 'Suroviny', start: 4500,
-    d: 'Rožky, chlieb, koláče. Stovky kusov denne za malé ceny.',
-    staff: { n: 'Pekár', e: '🧑‍🍳', wage: 1150, cap: 320 }, own: 330,
-    lv: [
-      { n: 'Domáca pekáreň', cost: 0, rent: 300, dem: 1 },
-      { n: 'Malá pekáreň', cost: 4000, rent: 900, dem: 2.2 },
-      { n: 'Pekáreň s predajňou', cost: 41000, rent: 2100, dem: 4.2 },
-      { n: 'Priemyselná pekáreň', cost: 209000, rent: 4900, dem: 7.5 },
-      { n: 'Pekárenská sieť', cost: 826000, rent: 10800, dem: 12 },
-    ],
-    p: [
-      P('rozok', 'Rožok', '🥐', 0.04, 0.15, 230), P('chlieb', 'Chlieb', '🍞', 0.45, 1.9, 30), P('pag', 'Pagáč', '🥨', 0.2, 0.9, 40),
-      P('crois', 'Croissant', '🥐', 0.25, 1.2, 40, 2), P('kol', 'Koláč (kus)', '🧁', 0.4, 1.6, 30, 2),
-      P('bagt', 'Bageta', '🥖', 0.5, 2, 40, 3), P('torta', 'Torta na objednávku', '🎂', 9, 32, 1.5, 3),
-      P('palet', 'Paleta pre obchody', '🚚', 60, 150, 1, 4), P('exp', 'Export mrazeného pečiva', '🌍', 400, 900, 0.3, 5),
-    ],
-    u: [
-      U('pec', 'Väčšia pec', '🔥', 3500, 1, '+25 % kapacita', { cap: 0.25 }),
-      U('rano', 'Otvorené od 6:00', '🌅', 1000, 1, '+12 % zákazníkov', { dem: 0.12 }),
-      U('kvas', 'Kváskový chlieb', '🫓', 4000, 1, 'Ceny +8 %', { price: 0.08 }),
-      U('auto', 'Rozvozová dodávka', '🚐', 15000, 2, '+20 % zákazníkov', { dem: 0.2 }),
-      U('linka', 'Výrobná linka', '🏭', 30000, 3, '+30 % kapacita', { cap: 0.3 }),
-      U('mraz', 'Mraziaci box', '🧊', 9000, 2, 'Sklad +3 dni', { stock: 3 }),
-      U('skoly', 'Desiaty do škôl', '🏫', 20000, 3, '+20 % zákazníkov', { dem: 0.2 }),
-      U('znac', 'Vlastná značka v obchodoch', '🏷️', 70000, 4, 'Ceny +10 %, +10 reputácia', { price: 0.1, rep: 10 }),
-    ],
-    rv: [['Pekáreň Anička', 1], ['Zemplínsky chlebík', 2], ['Penam', 5]],
-  },
-  {
-    id: 'elektronika', n: 'Elektronika', e: '📱', g: 'obchod', stock: 'Tovar', start: 5000,
-    d: 'Káble, mobily, konzoly až po herné PC. Drahý tovar, nižšie marže.',
-    staff: { n: 'Predavač', e: '🧑‍💼', wage: 1150, cap: 13 }, own: 12,
-    lv: [
-      { n: 'Stánok v nákupáku', cost: 0, rent: 300, dem: 1 },
-      { n: 'Malá predajňa', cost: 9000, rent: 900, dem: 2.2 },
-      { n: 'Predajňa', cost: 65000, rent: 2200, dem: 4.2 },
-      { n: 'Predajňa + e-shop', cost: 358000, rent: 5400, dem: 7.5 },
-      { n: 'Elektro reťazec', cost: 1336000, rent: 12000, dem: 12 },
-    ],
-    p: [
-      P('kab', 'Káble a nabíjačky', '🔌', 3, 12, 6), P('kryt', 'Kryty a sklá', '📱', 2, 14, 5), P('sluch', 'Slúchadlá', '🎧', 15, 35, 2), P('repas', 'Repasovaný mobil', '♻️', 120, 199, 0.4),
-      P('sams', 'Samsung Galaxy A', '📱', 170, 249, 0.6, 2), P('power', 'Powerbanka', '🔋', 12, 29, 2, 2),
-      P('iph', 'iPhone', '🍏', 780, 999, 0.3, 3), P('nb', 'Notebook', '💻', 520, 699, 0.35, 3), P('ps5', 'PlayStation 5', '🎮', 430, 529, 0.3, 3),
-      P('pc', 'Herné PC', '🖥️', 950, 1299, 0.18, 4), P('tv', 'TV 65"', '📺', 640, 899, 0.22, 4), P('gpu', 'Grafika RTX', '🟩', 1900, 2399, 0.12, 5),
-    ],
-    u: [
-      U('vit', 'Osvetlené vitríny', '💡', 1500, 1, '+10 % zákazníkov', { dem: 0.1 }),
-      U('serv', 'Servis displejov', '🛠️', 4000, 1, 'Ceny +6 %, +5 reputácia', { price: 0.06, rep: 5 }),
-      U('fb', 'Reklama na Facebooku', '📣', 3000, 1, '+15 % zákazníkov', { dem: 0.15 }),
-      U('splat', 'Nákup na splátky', '💳', 8000, 2, '+20 % zákazníkov', { dem: 0.2 }),
-      U('sklad', 'Sklad za predajňou', '📦', 10000, 2, 'Sklad +3 dni', { stock: 3 }),
-      U('demo', 'Herná zóna na skúšanie', '🕹️', 25000, 3, '+15 % zákazníkov, ceny +5 %', { dem: 0.15, price: 0.05 }),
-      U('expr', 'Doručenie do 24 h', '🚚', 40000, 4, '+25 % zákazníkov', { dem: 0.25 }),
-      U('apr', 'Apple Premium Partner', '🍏', 90000, 4, 'Ceny +8 %, +10 reputácia', { price: 0.08, rep: 10 }),
-    ],
-    rv: [['Mobil Centrum', 1], ['NAY', 3], ['Alza', 6]],
-  },
-  {
-    id: 'oblecenie', n: 'Oblečenie', e: '👕', g: 'obchod', stock: 'Tovar', start: 4000,
-    d: 'Tričká, mikiny, tenisky až po vlastnú kolekciu. Vysoké marže, sezónne výkyvy.',
-    staff: { n: 'Predavačka', e: '🧑‍💼', wage: 1100, cap: 16 }, own: 14,
-    lv: [
-      { n: 'Stánok na trhu', cost: 0, rent: 250, dem: 1 },
-      { n: 'Butik', cost: 7000, rent: 850, dem: 2.2 },
-      { n: 'Módny obchod', cost: 62000, rent: 2000, dem: 4.2 },
-      { n: 'Obchodný dom', cost: 311000, rent: 4900, dem: 7.5 },
-      { n: 'Módna značka', cost: 1077000, rent: 10800, dem: 12 },
-    ],
-    p: [
-      P('tric', 'Tričko', '👕', 4, 15, 5), P('pon', 'Ponožky', '🧦', 1, 5, 7), P('mik', 'Mikina', '🧥', 12, 35, 2.2),
-      P('rif', 'Rifle', '👖', 14, 45, 1.8, 2), P('bund', 'Bunda', '🧥', 30, 89, 1.1, 2),
-      P('ten', 'Tenisky', '👟', 40, 99, 1.4, 3), P('saty', 'Šaty', '👗', 18, 59, 1.4, 3),
-      P('obl', 'Oblek', '🤵', 90, 249, 0.4, 4), P('kol', 'Vlastná kolekcia', '🏷️', 8, 39, 4, 5),
-    ],
-    u: [
-      U('kab', 'Skúšobné kabínky', '🚪', 1000, 1, '+10 % zákazníkov', { dem: 0.1 }),
-      U('ig', 'Instagram s modelkami', '📸', 3000, 1, '+15 % zákazníkov', { dem: 0.15 }),
-      U('vyk', 'Pekná výklad', '🪟', 2500, 1, 'Ceny +6 %', { price: 0.06 }),
-      U('eshop', 'Malý e-shop', '🛒', 9000, 2, '+25 % zákazníkov', { dem: 0.25 }),
-      U('sklad', 'Sklad', '📦', 7000, 2, 'Sklad +3 dni', { stock: 3 }),
-      U('znac', 'Značkové kúsky', '🏷️', 20000, 3, 'Ceny +10 %', { price: 0.1 }),
-      U('infl', 'Spolupráca s influencerom', '🤳', 30000, 3, '+20 % zákazníkov, +8 reputácia', { dem: 0.2, rep: 8 }),
-      U('show', 'Módna prehliadka', '💃', 80000, 4, '+15 % zákazníkov, ceny +8 %', { dem: 0.15, price: 0.08 }),
-    ],
-    rv: [['Second hand Lucia', 1], ['Reserved', 3], ['Zara', 5]],
-  },
+  // ===== tier 0 – študent =====
+  { id: 'bazos', n: 'Bazoš predajca', e: '📦', g: 'obchod', tier: 0, start: 300, noun: ['predaj', 'm'], unit: 'Pobočka', stock: 'sklad', staff: ['Brigádnik', '🧑', 450],
+    d: 'Kupuješ lacno, predávaš drahšie – mobily, hry, tenisky z druhej ruky.',
+    p: [['hry', 'Použité hry', '🎮', 12, 22, 5, 1], ['mob', 'Starší mobil', '📱', 60, 95, 1.2, 1], ['ten', 'Tenisky', '👟', 25, 45, 1.5, 1], ['kon', 'Konzola', '🕹️', 150, 220, 0.4, 2],
+      ['nb', 'Notebook z druhej ruky', '💻', 180, 270, 0.4, 3], ['bic', 'Bicykel', '🚲', 90, 150, 0.5, 4], ['kolo', 'Kolobežka', '🛴', 120, 190, 0.6, 5], ['auto', 'Ojazdené auto', '🚗', 3500, 4600, 0.05, 7]] },
+  { id: 'opravy', n: 'Oprava mobilov', e: '🔧', g: 'sluzby', tier: 0, start: 400, noun: ['servis', 'm'], unit: 'Servis', stock: 'sklad', staff: ['Brigádnik', '🧑‍🔧', 500],
+    d: 'Výmena displejov a batérií z izby, neskôr vlastný servis.',
+    p: [['disp', 'Výmena displeja', '📱', 25, 65, 2, 1], ['bat', 'Výmena batérie', '🔋', 10, 35, 2.5, 1], ['skl', 'Ochranné sklo', '🪟', 1, 9, 6, 1], ['kon', 'Výmena konektora', '🔌', 4, 30, 1.5, 2],
+      ['nbs', 'Servis notebookov', '💻', 20, 70, 1, 3], ['dat', 'Záchrana dát', '💾', 5, 90, 0.4, 4], ['kons', 'Servis konzol', '🎮', 15, 60, 0.8, 5], ['fir', 'Firemné zmluvy', '🏢', 100, 450, 0.15, 7]] },
+  { id: 'langose', n: 'Stánok s jedlom', e: '🌭', g: 'gastro', tier: 0, start: 450, noun: ['stánok', 'm'], unit: 'Stánok', stock: 'chlad', staff: ['Brigádnik', '🧑‍🍳', 480],
+    d: 'Langoše, hot dogy a hranolky na trhoch a festivaloch.',
+    p: [['lang', 'Langoš', '🫓', 0.7, 3.5, 10, 1], ['hot', 'Hot dog', '🌭', 0.6, 2.8, 10, 1], ['hran', 'Hranolky', '🍟', 0.4, 2.5, 8, 1], ['kof', 'Kofola', '🥤', 0.3, 1.8, 12, 1],
+      ['burg', 'Burger', '🍔', 1.8, 6.5, 6, 3], ['wrap', 'Wrap', '🌯', 1.4, 5.5, 5, 4], ['pivo', 'Pivo', '🍺', 0.6, 2.5, 10, 5], ['catf', 'Catering na festivaly', '🎪', 300, 1100, 0.15, 7]] },
+  // ===== tier 1 =====
+  { id: 'kaviaren', n: 'Kaviareň', e: '☕', g: 'gastro', tier: 1, start: 3000, noun: ['kaviareň', 'f'], unit: 'Kaviareň', stock: 'chlad', staff: ['Barista', '🧑‍🍳', 1150],
+    d: 'Káva, koláče a brunch. Rýchle tržby, nízke ceny.',
+    p: [['espr', 'Espresso', '☕', 0.35, 1.9, 30, 1], ['capp', 'Cappuccino', '🥛', 0.55, 2.7, 24, 1], ['kol', 'Domáci koláč', '🍰', 0.9, 2.9, 14, 1], ['ice', 'Ľadová káva', '🧊', 0.7, 3.6, 14, 2],
+      ['bag', 'Bageta', '🥖', 1.4, 4.3, 16, 3], ['smo', 'Smoothie', '🥤', 1.2, 4.5, 12, 4], ['brun', 'Brunch', '🍳', 3.2, 9.9, 12, 5], ['zrn', 'Zrnková káva 1 kg', '🫘', 6, 16, 6, 6],
+      ['kap', 'Kapsule', '💊', 2, 6, 8, 7], ['cat', 'Firemný catering', '🎉', 45, 140, 1.2, 8]] },
+  { id: 'kadernictvo', n: 'Kaderníctvo', e: '💇', g: 'sluzby', tier: 1, start: 3500, noun: ['salón', 'm'], unit: 'Salón', stock: 'sklad', staff: ['Kaderník', '💇', 1150],
+    d: 'Strihanie, farbenie, barber. Skoro čisté služby.',
+    p: [['str', 'Pánsky strih', '✂️', 0.5, 12, 8, 1, 1], ['dstr', 'Dámsky strih', '💇‍♀️', 1, 25, 5, 1, 1], ['far', 'Farbenie', '🎨', 8, 45, 2.5, 1], ['brad', 'Úprava brady', '🧔', 0.5, 8, 4, 2, 1],
+      ['kos', 'Vlasová kozmetika', '🧴', 6, 15, 3, 3], ['svad', 'Svadobný účes', '👰', 5, 70, 0.5, 4], ['nech', 'Nechty', '💅', 3, 25, 3, 5], ['kozm', 'Kozmetika tváre', '🧖', 6, 40, 1.5, 6],
+      ['akad', 'Kadernícka akadémia', '🎓', 50, 450, 0.1, 8, 1]] },
+  { id: 'oblecenie', n: 'Oblečenie', e: '👕', g: 'obchod', tier: 1, start: 4000, noun: ['butik', 'm'], unit: 'Obchod', stock: 'sklad', staff: ['Predavačka', '🧑‍💼', 1100],
+    d: 'Tričká, mikiny, tenisky až po vlastnú kolekciu.',
+    p: [['tric', 'Tričko', '👕', 4, 15, 5, 1], ['pon', 'Ponožky', '🧦', 1, 5, 7, 1], ['mik', 'Mikina', '🧥', 12, 35, 2.2, 1], ['rif', 'Rifle', '👖', 14, 45, 1.8, 2],
+      ['bund', 'Bunda', '🧥', 30, 89, 1.1, 3], ['ten', 'Tenisky', '👟', 40, 99, 1.4, 4], ['saty', 'Šaty', '👗', 18, 59, 1.4, 5], ['obl', 'Oblek', '🤵', 90, 249, 0.4, 6],
+      ['kab', 'Kabelky', '👜', 35, 120, 0.8, 7], ['kol', 'Vlastná kolekcia', '🏷️', 8, 39, 4, 8]] },
+  { id: 'pekaren', n: 'Pekáreň', e: '🥖', g: 'vyroba', tier: 1, start: 4500, noun: ['pekáreň', 'f'], unit: 'Pekáreň', stock: 'chlad', staff: ['Pekár', '🧑‍🍳', 1150],
+    d: 'Rožky, chlieb, koláče – stovky kusov denne.',
+    p: [['roz', 'Rožok', '🥐', 0.04, 0.15, 230, 1], ['chl', 'Chlieb', '🍞', 0.45, 1.9, 30, 1], ['pag', 'Pagáč', '🥨', 0.2, 0.9, 40, 1], ['cro', 'Croissant', '🥐', 0.25, 1.2, 40, 2],
+      ['kol', 'Koláč', '🧁', 0.4, 1.6, 30, 3], ['bag', 'Bageta', '🥖', 0.5, 2, 40, 4], ['tor', 'Torta na objednávku', '🎂', 9, 32, 1.5, 5], ['pal', 'Paleta pre obchody', '🚚', 60, 150, 1, 6],
+      ['mraz', 'Mrazené pečivo', '🧊', 40, 95, 1.5, 7], ['exp', 'Export', '🌍', 400, 900, 0.3, 9]] },
+  { id: 'pizzeria', n: 'Pizzeria', e: '🍕', g: 'gastro', tier: 1, start: 5000, noun: ['pizzeria', 'f'], unit: 'Pizzeria', stock: 'chlad', staff: ['Pizzaiolo', '👨‍🍳', 1250],
+    d: 'Pizza, cestoviny, rozvoz. Vyššie ceny na objednávku.',
+    p: [['marg', 'Margherita', '🍕', 2, 7.5, 12, 1], ['sal', 'Salámová', '🍕', 2.6, 8.9, 10, 1], ['kof', 'Kofola', '🥤', 0.5, 2.2, 14, 1], ['qua', 'Quattro formaggi', '🧀', 3.3, 10.5, 8, 2],
+      ['calz', 'Calzone', '🥟', 3, 9.9, 6, 3], ['tir', 'Tiramisu', '🍮', 1.3, 4.5, 7, 3], ['pas', 'Cestoviny', '🍝', 2.4, 9, 9, 4], ['burg', 'Burger', '🍔', 3.5, 11.5, 9, 5],
+      ['vino', 'Víno', '🍷', 2.5, 9, 5, 6], ['osl', 'Oslavy', '🎂', 120, 380, 0.8, 8]] },
+  { id: 'autoservis', n: 'Autoservis', e: '🚗', g: 'sluzby', tier: 1, start: 6000, noun: ['autoservis', 'm'], unit: 'Servis', stock: 'sklad', staff: ['Mechanik', '🧑‍🔧', 1450],
+    d: 'Oleje, pneumatiky, brzdy. Málo zákazníkov, drahé zákazky.',
+    p: [['olej', 'Výmena oleja', '🛢️', 28, 75, 1.6, 1], ['pneu', 'Prezutie', '🛞', 6, 40, 2.2, 1], ['brzd', 'Brzdy', '🛑', 45, 140, 0.7, 1], ['diag', 'Diagnostika', '💻', 3, 35, 1.2, 2, 1],
+      ['stk', 'Príprava na STK', '📋', 10, 60, 0.9, 3], ['klim', 'Klimatizácia', '❄️', 15, 65, 1, 4], ['rozv', 'Rozvody', '⚙️', 120, 380, 0.4, 5], ['karo', 'Karoséria', '🎨', 150, 520, 0.35, 6],
+      ['det', 'Detailing', '✨', 25, 140, 0.7, 7], ['ojaz', 'Predaj ojazdených áut', '🚙', 6500, 8200, 0.12, 9]] },
+  { id: 'fitko', n: 'Fitko', e: '🏋️', g: 'sluzby', tier: 1, start: 8000, noun: ['fitko', 'n'], unit: 'Fitko', stock: 'sklad', staff: ['Tréner', '🏃', 1200],
+    d: 'Vstupy, permanentky, tréningy – skoro bez skladu.',
+    p: [['vst', 'Vstup', '🎟️', 0.3, 4.5, 20, 1, 1], ['perm', 'Permanentka', '📅', 1, 39, 1.3, 1, 1], ['shake', 'Proteínový shake', '🥤', 1, 3.5, 8, 1], ['pt', 'Osobný tréning', '💪', 0, 30, 1, 2, 1],
+      ['lek', 'Skupinové lekcie', '🧘', 0.2, 7, 8, 3, 1], ['sauna', 'Sauna', '🧖', 0.8, 8, 6, 4, 1], ['dopl', 'Doplnky výživy', '💊', 12, 29, 3, 5], ['mas', 'Masáže', '💆', 3, 35, 2, 6, 1],
+      ['online', 'Online programy', '📲', 0, 19, 4, 8, 1]] },
+  // ===== tier 2 =====
+  { id: 'elektronika', n: 'Elektronika', e: '📱', g: 'obchod', tier: 2, start: 15000, noun: ['predajňa', 'f'], unit: 'Predajňa', stock: 'sklad', staff: ['Predavač', '🧑‍💼', 1150],
+    d: 'Mobily, konzoly, PC, TV – drahý tovar, nižšie marže.',
+    p: [['kab', 'Káble a nabíjačky', '🔌', 3, 12, 6, 1], ['kryt', 'Kryty a sklá', '📱', 2, 14, 5, 1], ['sluch', 'Slúchadlá', '🎧', 15, 35, 2, 1], ['sams', 'Samsung Galaxy', '📱', 170, 249, 0.6, 2],
+      ['iph', 'iPhone', '🍏', 780, 999, 0.3, 3], ['nb', 'Notebook', '💻', 520, 699, 0.35, 4], ['ps5', 'PlayStation', '🎮', 430, 529, 0.3, 5], ['pc', 'Herné PC', '🖥️', 950, 1299, 0.18, 6],
+      ['tv', 'TV 65"', '📺', 640, 899, 0.22, 7], ['gpu', 'Grafiky RTX', '🟩', 1900, 2399, 0.12, 8], ['vr', 'VR okuliare', '🥽', 450, 649, 0.2, 9]] },
+  { id: 'farma', n: 'Farma', e: '🚜', g: 'vyroba', tier: 2, start: 20000, noun: ['farma', 'f'], unit: 'Farma', stock: 'chlad', staff: ['Farmár', '👨‍🌾', 1100],
+    d: 'Vajcia, mlieko, mäso až po export obilia.',
+    p: [['vaj', 'Vajcia (30 ks)', '🥚', 3, 7.5, 8, 1], ['zem', 'Zemiaky 10 kg', '🥔', 2.2, 6, 7, 1], ['zel', 'Zelenina', '🥬', 3, 9, 5, 1], ['mli', 'Mlieko 10 l', '🥛', 3.5, 10, 6, 2],
+      ['med', 'Med', '🍯', 3.5, 9, 4, 3], ['syr', 'Syry', '🧀', 3, 9, 6, 4], ['hov', 'Hovädzie 5 kg', '🥩', 30, 62, 1.6, 5], ['jah', 'Jahody', '🍓', 6, 16, 4, 6],
+      ['obil', 'Obilie (tona)', '🌾', 150, 240, 0.35, 7], ['bio', 'BIO plyn', '⚡', 300, 700, 0.1, 9]] },
+  { id: 'cestovka', n: 'Cestovná kancelária', e: '✈️', g: 'turizmus', tier: 2, start: 25000, noun: ['cestovka', 'f'], unit: 'Kancelária', stock: 'none', staff: ['Delegát', '🧳', 1200],
+    d: 'Zájazdy k moru, lyžovačky a exotika.',
+    p: [['chor', 'Chorvátsko', '🏖️', 380, 480, 0.8, 1, 1], ['egy', 'Egypt', '🐪', 620, 790, 0.6, 1, 1], ['ski', 'Lyžovačka', '⛷️', 300, 390, 0.6, 2, 1], ['tur', 'Turecko', '🕌', 550, 700, 0.7, 3, 1],
+      ['poz', 'Poznávací zájazd', '🏛️', 450, 590, 0.4, 4, 1], ['exo', 'Exotika', '🌴', 1500, 1950, 0.2, 5, 1], ['krz', 'Výletná loď', '🛳️', 1200, 1580, 0.2, 6, 1], ['fir', 'Firemné výjazdy', '🏢', 6000, 8200, 0.05, 8, 1]] },
+  { id: 'autopozicovna', n: 'Autopožičovňa', e: '🚙', g: 'turizmus', tier: 2, start: 30000, noun: ['požičovňa', 'f'], unit: 'Požičovňa', stock: 'none', staff: ['Agent', '🧑‍💼', 1200],
+    d: 'Prenájom áut na deň, týždeň aj dlhodobo.',
+    p: [['mal', 'Malé auto / deň', '🚗', 9, 32, 4, 1, 1], ['suv', 'SUV / deň', '🚙', 18, 59, 2, 2, 1], ['dod', 'Dodávka / deň', '🚐', 15, 55, 1.5, 3, 1], ['tyz', 'Týždenný prenájom', '📅', 70, 199, 1, 4, 1],
+      ['lux', 'Luxusné auto', '🏎️', 80, 290, 0.3, 6, 1], ['dlh', 'Dlhodobý prenájom', '📝', 250, 520, 0.4, 7, 1], ['flot', 'Firemné flotily', '🚘', 2500, 4900, 0.05, 9, 1]] },
+  { id: 'stavebna', n: 'Stavebná firma', e: '🏗️', g: 'priemysel', tier: 2, start: 50000, noun: ['stavebniny', 'f'], unit: 'Pobočka', stock: 'sklad', staff: ['Murár', '👷', 1400],
+    d: 'Rekonštrukcie, domy, neskôr celé štvrte.',
+    p: [['kup', 'Rekonštrukcia kúpeľne', '🛁', 3500, 5900, 0.12, 1], ['fas', 'Zateplenie fasády', '🏠', 7000, 11500, 0.06, 1], ['str', 'Strecha', '🏚️', 6000, 9800, 0.05, 2], ['dom', 'Rodinný dom', '🏡', 110000, 165000, 0.006, 3],
+      ['hal', 'Hala', '🏭', 300000, 420000, 0.002, 5], ['byt', 'Bytovka', '🏢', 1200000, 1650000, 0.0006, 7], ['cest', 'Cesta (km)', '🛣️', 800000, 1050000, 0.0008, 8], ['stv', 'Celá štvrť', '🏙️', 9000000, 12500000, 0.00007, 10]] },
+  { id: 'kino', n: 'Kino a zábava', e: '🎬', g: 'turizmus', tier: 2, start: 60000, noun: ['kino', 'n'], unit: 'Kino', stock: 'sklad', staff: ['Uvádzač', '🎟️', 1000],
+    d: 'Filmy, popcorn, bowling, neskôr zábavné parky.',
+    p: [['lis', 'Lístok', '🎟️', 2.5, 8.5, 40, 1, 1], ['pop', 'Popcorn', '🍿', 0.4, 4.5, 25, 1], ['nap', 'Nápoj', '🥤', 0.3, 3, 25, 1], ['3d', '3D / IMAX', '🕶️', 4, 13, 10, 3, 1],
+      ['bow', 'Bowling', '🎳', 2, 15, 6, 4, 1], ['vr', 'VR zóna', '🥽', 2, 18, 4, 5, 1], ['esp', 'E-šport aréna', '🎮', 3, 20, 5, 7, 1], ['park', 'Zábavný park', '🎢', 8, 45, 6, 9, 1]] },
+  { id: 'hotel', n: 'Hotel', e: '🏨', g: 'turizmus', tier: 2, start: 120000, noun: ['hotel', 'm'], unit: 'Hotel', stock: 'chlad', staff: ['Recepčný', '🛎️', 1150],
+    d: 'Izby, wellness, konferencie, rezorty.',
+    p: [['izb', 'Izba / noc', '🛏️', 18, 75, 8, 1, 1], ['ran', 'Raňajky', '🥐', 3, 12, 8, 1], ['apt', 'Apartmán', '🏠', 35, 160, 2, 3, 1], ['well', 'Wellness', '🧖', 4, 35, 4, 4, 1],
+      ['kon', 'Konferencie', '🎤', 300, 1500, 0.3, 5, 1], ['svad', 'Svadby', '💒', 3000, 9000, 0.04, 6], ['rez', 'Rezort', '🏝️', 120, 450, 2, 8, 1]] },
+  // ===== tier 3 =====
+  { id: 'softver', n: 'Softvérová firma', e: '💻', g: 'tech', tier: 3, start: 200000, noun: ['štúdio', 'n'], unit: 'Kancelária', stock: 'none', staff: ['Programátor', '👨‍💻', 2800],
+    d: 'Weby, appky, systémy pre firmy, vlastné SaaS.',
+    p: [['web', 'Web pre firmu', '🌐', 300, 1500, 0.3, 1, 1], ['app', 'Mobilná appka', '📱', 2500, 12000, 0.05, 1, 1], ['sup', 'Podpora (mesiac)', '🛟', 50, 300, 1.2, 2, 1], ['eshop', 'E-shop na mieru', '🛒', 1500, 7000, 0.08, 3, 1],
+      ['saas', 'SaaS predplatné', '☁️', 3, 29, 30, 5, 1], ['erp', 'ERP systém', '🏢', 20000, 90000, 0.008, 7, 1], ['gov', 'Štátna zákazka', '🏛️', 300000, 1100000, 0.0007, 9, 1]] },
+  { id: 'logistika', n: 'Logistika a doprava', e: '🚛', g: 'priemysel', tier: 3, start: 250000, noun: ['depo', 'n'], unit: 'Depo', stock: 'none', staff: ['Vodič', '🚚', 1500],
+    d: 'Kamióny, kuriéri a sklady pre iné firmy.',
+    p: [['bal', 'Doručenie balíka', '📦', 2.2, 4.5, 120, 1, 1], ['pal', 'Preprava palety', '🪵', 25, 60, 5, 1, 1], ['kam', 'Kamión SK', '🚛', 350, 700, 0.6, 2, 1], ['skl', 'Skladovanie pre firmy', '🏬', 200, 600, 0.8, 3, 1],
+      ['eu', 'Kamión do EÚ', '🌍', 1200, 2200, 0.3, 5, 1], ['zel', 'Železnica', '🚆', 4000, 7500, 0.06, 7, 1], ['lod', 'Kontajnerová loď', '🚢', 40000, 72000, 0.006, 9, 1]] },
+  { id: 'reality', n: 'Reality a developer', e: '🏢', g: 'priemysel', tier: 3, start: 300000, noun: ['realitka', 'f'], unit: 'Kancelária', stock: 'none', staff: ['Maklér', '🧑‍💼', 1600],
+    d: 'Predaj bytov, prenájmy, vlastné projekty.',
+    p: [['pren', 'Správa prenájmu', '🔑', 30, 120, 3, 1, 1], ['pro', 'Provízia z predaja', '🏠', 400, 4500, 0.15, 1, 1], ['byt', 'Vlastný byt na predaj', '🏢', 120000, 165000, 0.01, 3], ['dom', 'Developerský dom', '🏡', 210000, 290000, 0.006, 5],
+      ['obch', 'Obchodné priestory', '🏬', 500000, 720000, 0.002, 7], ['mrak', 'Mrakodrap', '🏙️', 40000000, 58000000, 0.00003, 10]] },
+  { id: 'herne', n: 'Herné štúdio', e: '🎮', g: 'tech', tier: 3, start: 350000, noun: ['štúdio', 'n'], unit: 'Štúdio', stock: 'none', staff: ['Vývojár', '👾', 2600],
+    d: 'Mobilné hry, PC hry, neskôr AAA tituly.',
+    p: [['mob', 'Mobilná hra (stiahnutie)', '📱', 0.3, 2.5, 300, 1, 1], ['dlc', 'DLC', '🧩', 0.5, 6, 30, 2, 1], ['pc', 'PC hra', '🖥️', 3, 25, 20, 3, 1], ['kon', 'Konzolová hra', '🎮', 12, 60, 8, 5, 1],
+      ['pass', 'Battle pass', '🎟️', 0.5, 10, 40, 6, 1], ['aaa', 'AAA hra', '🏆', 15, 70, 20, 8, 1], ['esp', 'E-šport liga', '🏟️', 50000, 160000, 0.01, 9, 1]] },
+  { id: 'nabytok', n: 'Fabrika na nábytok', e: '🪑', g: 'priemysel', tier: 3, start: 400000, noun: ['fabrika', 'f'], unit: 'Fabrika', stock: 'sklad', staff: ['Robotník', '👷', 1250],
+    d: 'Stoly, kuchyne, dodávky pre IKEA.',
+    p: [['sto', 'Stolička', '🪑', 18, 45, 30, 1], ['stol', 'Stôl', '🍽️', 60, 140, 10, 1], ['skr', 'Skriňa', '🚪', 120, 280, 5, 2], ['kuch', 'Kuchyňa', '🍳', 1800, 3900, 0.4, 3],
+      ['sed', 'Sedačka', '🛋️', 380, 850, 2, 4], ['kanc', 'Kancelársky nábytok', '🗄️', 9000, 18000, 0.15, 6], ['ikea', 'Dodávka pre IKEA', '🟦', 60000, 105000, 0.02, 8]] },
+  { id: 'supermarket', n: 'Supermarket', e: '🛒', g: 'obchod', tier: 3, start: 500000, noun: ['supermarket', 'm'], unit: 'Predajňa', stock: 'chlad', staff: ['Pokladník', '🧑‍💼', 1050],
+    d: 'Potraviny, drogéria, vlastná značka.',
+    p: [['pec', 'Pečivo', '🥖', 0.1, 0.2, 2500, 1], ['mli', 'Mliečne', '🥛', 0.7, 1.1, 900, 1], ['maso', 'Mäso', '🥩', 4, 6.5, 250, 1], ['ovo', 'Ovocie a zelenina', '🍎', 1, 1.8, 700, 1],
+      ['nap', 'Nápoje', '🥤', 0.6, 1.1, 900, 2], ['dro', 'Drogéria', '🧴', 1.5, 2.8, 300, 3], ['alk', 'Alkohol', '🍷', 4, 7, 150, 4], ['zn', 'Vlastná značka', '🏷️', 0.8, 1.8, 800, 6], ['online', 'Online nákup', '📦', 25, 42, 30, 8]] },
+  // ===== tier 4 =====
+  { id: 'banka', n: 'Banka', e: '🏦', g: 'tech', tier: 4, start: 3000000, noun: ['pobočka', 'f'], unit: 'Pobočka', stock: 'none', staff: ['Bankár', '🧑‍💼', 2200],
+    d: 'Účty, hypotéky, úvery, investície.',
+    p: [['ucet', 'Bežný účet (mesiac)', '💳', 0.6, 5, 400, 1, 1], ['karta', 'Kreditná karta', '💳', 5, 40, 30, 1, 1], ['uver', 'Spotrebný úver', '💶', 200, 900, 5, 2, 1], ['hyp', 'Hypotéka', '🏠', 1500, 6500, 1, 3, 1],
+      ['inv', 'Investičné fondy', '📈', 80, 450, 6, 5, 1], ['firm', 'Firemné úvery', '🏢', 6000, 26000, 0.3, 7, 1], ['priv', 'Privátne bankovníctvo', '💎', 8000, 40000, 0.1, 9, 1]] },
+  { id: 'ai', n: 'AI firma', e: '🤖', g: 'tech', tier: 4, start: 4000000, noun: ['laboratórium', 'n'], unit: 'Laboratórium', stock: 'none', staff: ['AI inžinier', '🧠', 5000],
+    d: 'Chatboty, AI pre firmy, vlastný model ako Claude.',
+    p: [['bot', 'Chatbot pre firmu', '💬', 200, 1500, 2, 1, 1], ['api', 'API (milión tokenov)', '🔌', 0.8, 4, 4000, 1, 1], ['pred', 'Predplatné Pro', '⭐', 4, 22, 1500, 3, 1], ['ent', 'Enterprise licencia', '🏢', 40000, 220000, 0.06, 5, 1],
+      ['rob', 'AI roboty', '🦾', 20000, 55000, 0.2, 7, 1], ['agi', 'Superinteligencia', '🌌', 5000000, 25000000, 0.0004, 10, 1]] },
+  { id: 'telekom', n: 'Telekom', e: '📡', g: 'tech', tier: 4, start: 5000000, noun: ['pobočka', 'f'], unit: 'Región', stock: 'sklad', staff: ['Technik siete', '📶', 1700],
+    d: 'Mobilné paušály, internet, TV, 5G siete.',
+    p: [['pau', 'Paušál (mesiac)', '📱', 6, 19, 1200, 1, 1], ['net', 'Internet (mesiac)', '🌐', 8, 24, 600, 1, 1], ['tv', 'Televízia', '📺', 5, 15, 400, 2, 1], ['mob', 'Mobily na splátky', '📱', 650, 820, 40, 3],
+      ['fir', 'Firemné siete', '🏢', 3000, 9000, 1.2, 5, 1], ['g5', '5G pre mestá', '🗼', 250000, 600000, 0.01, 8, 1]] },
+  { id: 'aerolinky', n: 'Letecká spoločnosť', e: '🛫', g: 'mega', tier: 4, start: 10000000, noun: ['základňa', 'f'], unit: 'Základňa', stock: 'sklad', staff: ['Pilot', '👨‍✈️', 6000],
+    d: 'Lety po Európe, neskôr dlhé linky do sveta.',
+    p: [['let', 'Letenka Európa', '🎫', 45, 89, 900, 1, 1], ['bag', 'Batožina', '🧳', 5, 35, 500, 1, 1], ['jed', 'Jedlo na palube', '🥪', 2, 9, 300, 2], ['biz', 'Business trieda', '💺', 180, 690, 40, 3, 1],
+      ['car', 'Nákladné lety', '📦', 9000, 21000, 0.6, 5, 1], ['dlh', 'Dlhé linky', '🌍', 380, 890, 300, 7, 1], ['priv', 'Súkromné tryskáče', '🛩️', 9000, 32000, 1, 9, 1]] },
+  { id: 'automobilka', n: 'Automobilka', e: '🏭', g: 'mega', tier: 4, start: 15000000, noun: ['závod', 'm'], unit: 'Závod', stock: 'sklad', staff: ['Montážnik', '🔩', 1600],
+    d: 'Vlastné autá – od mestských áut po elektrické športiaky.',
+    p: [['mal', 'Mestské auto', '🚗', 11000, 15900, 25, 1], ['suv', 'SUV', '🚙', 21000, 31000, 15, 2], ['ele', 'Elektromobil', '🔋', 28000, 42000, 10, 4], ['dod', 'Dodávka', '🚐', 19000, 27500, 6, 5],
+      ['spo', 'Športiak', '🏎️', 60000, 115000, 2, 7], ['kam', 'Kamión', '🚛', 70000, 105000, 2, 8], ['auton', 'Samoriadiace taxi', '🤖', 40000, 70000, 6, 10]] },
+  // ===== tier 5 =====
+  { id: 'energetika', n: 'Energetika', e: '⚡', g: 'mega', tier: 5, start: 60000000, noun: ['elektráreň', 'f'], unit: 'Elektráreň', stock: 'none', staff: ['Energetik', '👷', 2500],
+    d: 'Solárne, veterné, jadrové elektrárne a batérie.',
+    p: [['dom', 'Elektrina domácnosti (mesiac)', '🏠', 35, 62, 30000, 1, 1], ['fir', 'Elektrina pre firmy', '🏢', 900, 1500, 800, 1, 1], ['sol', 'Solárne panely', '☀️', 4500, 7900, 30, 3], ['bat', 'Domáce batérie', '🔋', 3500, 6200, 25, 4],
+      ['nab', 'Nabíjačky áut', '🔌', 4, 12, 20000, 6, 1], ['jad', 'Jadrový blok (zmluva)', '☢️', 40000000, 70000000, 0.002, 9, 1]] },
+  { id: 'vesmir', n: 'Vesmírna firma', e: '🚀', g: 'mega', tier: 5, start: 150000000, noun: ['kozmodróm', 'm'], unit: 'Kozmodróm', stock: 'sklad', staff: ['Raketový inžinier', '👩‍🚀', 7000],
+    d: 'Satelity, rakety, turistika do vesmíru a Mars. Ako Musk.',
+    p: [['sat', 'Vynesenie satelitu', '🛰️', 3000000, 6500000, 0.08, 1, 1], ['net', 'Satelitný internet (mesiac)', '📡', 30, 89, 40000, 1, 1], ['tur', 'Vesmírna turistika', '👨‍🚀', 180000, 450000, 0.15, 3, 1],
+      ['mes', 'Misia na Mesiac', '🌕', 150000000, 380000000, 0.002, 6, 1], ['mars', 'Kolónia na Marse', '🔴', 2000000000, 5500000000, 0.0002, 10, 1]] },
 ];
 
-// cenová stratégia: násobok ceny, násobok dopytu, zmena reputácie za deň
+// úrovne prevádzky (spoločné pre všetky odvetvia)
+D.LV = { dem: [1, 1.8, 3, 4.6, 6.8, 9.5, 13, 17, 22, 28], cost: [0, 2.5, 7, 18, 45, 110, 260, 600, 1400, 3200], rent: [1, 1.7, 2.7, 4, 5.8, 8, 10.5, 13.5, 17, 21] };
+D.ADJ = { // názvy úrovní podľa rodu
+  m: ['Začínajúci', 'Malý', 'Obľúbený', 'Väčší', 'Moderný', 'Veľký', 'Prémiový', 'Vlajkový', 'Mega', 'Legendárny'],
+  f: ['Začínajúca', 'Malá', 'Obľúbená', 'Väčšia', 'Moderná', 'Veľká', 'Prémiová', 'Vlajková', 'Mega', 'Legendárna'],
+  n: ['Začínajúce', 'Malé', 'Obľúbené', 'Väčšie', 'Moderné', 'Veľké', 'Prémiové', 'Vlajkové', 'Mega', 'Legendárne'],
+};
+D.lvName = (o, l) => D.ADJ[o.noun[1]][l] + ' ' + o.noun[0];
+
+// cenové stratégie
 D.PRICE = {
-  lacne: { n: 'Lacné', e: '🟢', pm: 0.9, dm: 1.22, rep: 0.15 },
-  normal: { n: 'Normálne', e: '🔵', pm: 1, dm: 1, rep: 0 },
-  drahe: { n: 'Drahé', e: '🟠', pm: 1.15, dm: 0.8, rep: -0.05 },
-  luxus: { n: 'Luxus', e: '🔴', pm: 1.32, dm: 0.58, rep: -0.15 },
+  lacne: { n: 'Lacné', e: '🟢', pm: 0.9, dm: 1.22, rep: 0.12 }, normal: { n: 'Normálne', e: '🔵', pm: 1, dm: 1, rep: 0 },
+  drahe: { n: 'Drahé', e: '🟠', pm: 1.15, dm: 0.8, rep: -0.05 }, luxus: { n: 'Luxus', e: '🔴', pm: 1.32, dm: 0.58, rep: -0.12 },
 };
 D.PRICE_ORDER = ['lacne', 'normal', 'drahe', 'luxus'];
 
-D.DIFF = {
-  lahka: { n: 'Ľahká', e: '😎', cash: 25000, d: 'Bohatá rodina ti požičala 25 000 €.' },
-  normal: { n: 'Normálna', e: '🙂', cash: 10000, d: 'Úspory z brigád – 10 000 €.' },
-  tazka: { n: 'Ťažká', e: '😬', cash: 5000, d: 'Len 5 000 €. Každá chyba bolí.' },
+// vylepšenia firmy (cena = štartovná cena odvetvia × k)
+D.UPG = [
+  ['rekl', 'Reklama v meste', '📣', 0.4, { dem: 0.1 }], ['vern', 'Vernostný program', '💳', 0.8, { dem: 0.06, rep: 6 }],
+  ['skol', 'Školenia personálu', '🎓', 1.2, { cap: 0.15 }], ['dod', 'Lepší dodávatelia', '🤝', 2, { buy: -0.06 }],
+  ['vyb', 'Moderné vybavenie', '⚙️', 4, { cap: 0.2 }], ['zn', 'Silná značka', '🏷️', 8, { price: 0.08 }],
+  ['app', 'Mobilná aplikácia', '📲', 15, { dem: 0.12 }], ['tv', 'TV reklama', '📺', 40, { dem: 0.2 }],
+  ['prem', 'Prémiová kvalita', '💎', 90, { price: 0.12, rep: 8 }], ['glob', 'Globálna značka', '🌍', 300, { dem: 0.15, price: 0.1 }],
+];
+
+// sklady v mestách (dni zásob navyše, zľava na nákup, cena, nájom/mes)
+D.WH = {
+  sklad: { n: 'Sklad', e: '🏬', days: 5, chladDays: 1, buy: 0, cost: 12000, rent: 400, d: '+5 dní zásob pre všetky firmy v meste' },
+  chlad: { n: 'Chladiaci sklad', e: '❄️', days: 5, chladDays: 5, buy: 0, cost: 30000, rent: 900, d: '+5 dní zásob aj pre gastro, farmu a pekáreň' },
+  velko: { n: 'Veľkoobchodný sklad', e: '🏭', days: 10, chladDays: 6, buy: -0.06, cost: 90000, rent: 2500, d: '+10 dní zásob, nákup v meste o 6 % lacnejšie' },
+  dc: { n: 'Distribučné centrum', e: '🏗️', days: 12, chladDays: 8, buy: -0.1, cost: 450000, rent: 12000, d: 'Zásobuje celú krajinu kamiónmi, nákup o 10 % lacnejšie' },
 };
+D.WH_ORDER = ['sklad', 'chlad', 'velko', 'dc'];
+D.WH_AUTO = [ // automatizácia skladu: náklady na manipuláciu (% hodnoty tovaru), cena = cena skladu × k
+  { n: 'Skladníci', e: '🧑‍🏭', handle: 0.03, k: 0 }, { n: 'Vysokozdvižné vozíky', e: '🚜', handle: 0.02, k: 0.3 },
+  { n: 'Skenery a WMS systém', e: '📟', handle: 0.012, k: 0.8 }, { n: 'Roboty a dopravníky', e: '🤖', handle: 0.005, k: 2.5 },
+];
+D.LOCAL_BUY = 0.08;     // nákup u lokálneho veľkoobchodu je o 8 % drahší
+D.TRUCK = { cost: 95000, cap: 40000, km: 0.65 };   // vlastný kamión: cena, hodnota tovaru na jazdu, € za km
 
-D.AVATARS = ['🧑', '👨', '👩', '🧔', '👱', '🧑‍🦱', '👨‍🦰', '🧑‍💼', '😎', '🤠'];
-
-// automatizácie pre celý holding: jednorazová cena + mesačný poplatok za každú firmu
 D.AUTO = [
-  { id: 'restock', n: 'Automatické doobjednávanie', e: '📦', cost: 3000, fee: 120, d: 'Každý večer doplní zásoby podľa toho, ako rýchlo sa predávajú. Už žiadne „vypredané“.' },
-  { id: 'price', n: 'Automatické ceny', e: '🏷️', cost: 5000, fee: 150, d: 'Každý deň nastaví ceny podľa dopytu. Keď je plno, zdraží, keď je prázdno, zlacní.' },
-  { id: 'hr', n: 'HR manažér', e: '🧑‍💼', cost: 8000, fee: 400, d: 'Sám prijíma a prepúšťa ľudí podľa toho, koľko je zákazníkov.' },
-  { id: 'acc', n: 'Účtovník', e: '📊', cost: 4000, fee: 250, d: 'Platí dane a odvody za teba a ušetrí 10 % na daniach.' },
+  { id: 'restock', n: 'Logistický manažér', e: '📦', cost: 3000, fee: 150, d: 'Každý večer doplní zásoby vo všetkých mestách – z distribučných centier, inak u lokálnych veľkoobchodov.' },
+  { id: 'price', n: 'Cenový analytik', e: '🏷️', cost: 5000, fee: 200, d: 'Každý deň nastaví cenovú stratégiu každej firmy podľa vyťaženia.' },
+  { id: 'hr', n: 'HR oddelenie', e: '🧑‍💼', cost: 8000, fee: 500, d: 'Sám prijíma a prepúšťa ľudí vo všetkých prevádzkach.' },
+  { id: 'acc', n: 'Účtovná firma', e: '📊', cost: 4000, fee: 300, d: 'Platí DPH, dane a odvody za teba a ušetrí 8 % na dani zo zisku.' },
 ];
 
 D.LUX = [
-  { id: 'mobil', n: 'Nový iPhone', e: '📱', cost: 1200, pr: 1 },
-  { id: 'auto1', n: 'Ojazdená Octavia', e: '🚗', cost: 9000, pr: 2 },
-  { id: 'rolex', n: 'Hodinky Rolex', e: '⌚', cost: 15000, pr: 3 },
-  { id: 'bmw', n: 'Nové BMW M3', e: '🏎️', cost: 95000, pr: 4 },
-  { id: 'byt', n: 'Byt v Michalovciach', e: '🏢', cost: 120000, pr: 5 },
-  { id: 'dom', n: 'Dom so záhradou', e: '🏡', cost: 320000, pr: 8 },
-  { id: 'chata', n: 'Chata v Tatrách', e: '🏔️', cost: 420000, pr: 8 },
-  { id: 'porsche', n: 'Porsche 911', e: '🏁', cost: 210000, pr: 7 },
-  { id: 'pent', n: 'Penthouse v Bratislave', e: '🌆', cost: 1200000, pr: 12 },
-  { id: 'jachta', n: 'Jachta', e: '🛥️', cost: 3000000, pr: 15 },
-  { id: 'lietadlo', n: 'Súkromné lietadlo', e: '✈️', cost: 9000000, pr: 20 },
-  { id: 'klub', n: 'Vlastný futbalový klub', e: '⚽', cost: 30000000, pr: 30 },
-  { id: 'vesmir', n: 'Let do vesmíru', e: '🚀', cost: 75000000, pr: 40 },
+  ['mobil', 'Nový iPhone', '📱', 1200, 1], ['auto1', 'Ojazdená Octavia', '🚗', 9000, 2], ['rolex', 'Hodinky Rolex', '⌚', 15000, 3], ['bmw', 'BMW M3', '🏎️', 95000, 4],
+  ['byt', 'Byt v Michalovciach', '🏢', 120000, 5], ['porsche', 'Porsche 911', '🏁', 210000, 6], ['dom', 'Vila so záhradou', '🏡', 650000, 8], ['chata', 'Chata v Tatrách', '🏔️', 900000, 8],
+  ['pent', 'Penthouse v Bratislave', '🌆', 2500000, 12], ['ferrari', 'Zbierka Ferrari', '🐎', 5000000, 12], ['jachta', 'Jachta v Monaku', '🛥️', 25000000, 18], ['lietadlo', 'Súkromné lietadlo', '✈️', 60000000, 20],
+  ['klub', 'Futbalový klub v lige', '⚽', 150000000, 30], ['ostrov', 'Súkromný ostrov', '🏝️', 400000000, 35], ['vesmir', 'Let na obežnú dráhu', '🚀', 1000000000, 45],
 ];
 
-// úspechy: id, názov, ikonka, popis, odmena €
 D.ACH = [
-  ['prvy', 'Prvý predaj', '🎉', 'Predaj prvú vec', 200],
-  ['zam', 'Zamestnávateľ', '🤝', 'Prijmi prvého zamestnanca', 500],
-  ['lv2', 'Rastieme', '📈', 'Vylepši firmu na 2. úroveň', 1000],
-  ['lv3', 'Stredná firma', '🏬', 'Firma na 3. úrovni', 3000],
-  ['lv5', 'Na vrchole odvetvia', '👑', 'Firma na 5. úrovni', 20000],
-  ['f2', 'Druhý biznis', '🧩', 'Vlastni 2 firmy', 2000],
-  ['f4', 'Holding', '🏛️', 'Vlastni 4 firmy', 10000],
-  ['f8', 'Impérium', '🌍', 'Vlastni všetkých 8 odvetví', 100000],
-  ['m100', 'Stotisícový', '💰', 'Čistý majetok 100 000 €', 0],
-  ['m1', 'Milionár', '💎', 'Čistý majetok 1 000 000 €', 0],
-  ['m10', 'Multimilionár', '🏦', 'Čistý majetok 10 000 000 €', 0],
-  ['m100m', 'Ako Musk', '🚀', 'Čistý majetok 100 000 000 €', 0],
-  ['riv', 'Žralok', '🦈', 'Kúp konkurenta', 0],
-  ['pob', 'Sieť', '🗺️', 'Otvor prvú pobočku', 0],
-  ['pob10', 'Všade', '📍', 'Maj 10 pobočiek v jednej firme', 0],
-  ['auto', 'Lenivý šéf', '🤖', 'Kúp všetky 4 automatizácie', 0],
-  ['lux', 'Odmena', '🛍️', 'Kúp si prvú vec z majetku', 0],
-  ['klub', 'Prezident klubu', '⚽', 'Kúp si futbalový klub', 0],
-  ['rep', 'Obľúbený', '❤️', 'Reputácia firmy 90+', 5000],
-  ['rok', 'Prvý rok', '🎂', 'Prežiť celý rok v biznise', 5000],
-  ['mes50', 'Mašina na peniaze', '⚙️', 'Zisk 50 000 € za mesiac', 0],
+  ['prvy', 'Prvý predaj', '🎉', 'Predaj prvú vec', 50], ['mat', 'Maturant', '🎓', 'Zmaturuj', 1000], ['zam', 'Zamestnávateľ', '🤝', 'Prijmi prvého zamestnanca', 300],
+  ['p2', 'Druhá prevádzka', '🏪', 'Otvor druhú prevádzku', 500], ['m2', 'Druhé mesto', '🗺️', 'Pôsob v 2 mestách', 1000], ['m10', 'Celý kraj', '📍', 'Pôsob v 10 mestách', 10000],
+  ['m40', 'Celé Slovensko', '🇸🇰', 'Pôsob v 40 slovenských mestách', 100000], ['abroad', 'Do zahraničia', '✈️', 'Otvor prevádzku mimo Slovenska', 0], ['eu10', 'Európan', '🇪🇺', 'Pôsob v 10 krajinách', 0],
+  ['world', 'Globálny hráč', '🌍', 'Pôsob na 3 kontinentoch', 0], ['f3', 'Podnikateľ', '🧩', 'Vlastni 3 firmy', 3000], ['f10', 'Holding', '🏛️', 'Vlastni 10 firiem', 0], ['f30', 'Konglomerát', '🌐', 'Vlastni všetky odvetvia', 0],
+  ['l5', 'Moderná prevádzka', '⭐', 'Prevádzka na 5. úrovni', 5000], ['l10', 'Legenda', '👑', 'Prevádzka na 10. úrovni', 0], ['wh', 'Skladník', '🏬', 'Postav prvý sklad', 0],
+  ['dc', 'Logistik', '🏗️', 'Postav distribučné centrum', 0], ['truck', 'Vlastná flotila', '🚛', 'Kúp si kamión', 0], ['s100', 'Sto prevádzok', '💯', 'Maj 100 prevádzok', 0],
+  ['s1000', 'Tisíc prevádzok', '🏙️', 'Maj 1000 prevádzok', 0], ['n10k', 'Desaťtisícový', '💶', 'Čistý majetok 10 000 €', 0], ['n100k', 'Stotisícový', '💰', 'Čistý majetok 100 000 €', 0],
+  ['n1m', 'Milionár', '💎', 'Čistý majetok 1 mil. €', 0], ['n10m', 'Multimilionár', '🏦', 'Čistý majetok 10 mil. €', 0], ['n100m', 'Stomilionár', '🚀', 'Čistý majetok 100 mil. €', 0],
+  ['n1b', 'Miliardár', '🌟', 'Čistý majetok 1 mld. €', 0], ['n100b', 'Ako Musk', '👽', 'Čistý majetok 100 mld. €', 0], ['auto', 'Lenivý šéf', '🤖', 'Kúp všetky automatizácie', 0],
+  ['lux', 'Odmena', '🛍️', 'Kúp si prvú vec z majetku', 0], ['klub', 'Prezident klubu', '⚽', 'Kúp futbalový klub', 0], ['rok', 'Prvý rok', '🎂', 'Prežiť rok v biznise', 2000], ['r10', 'Dekáda', '🏅', '10 rokov v biznise', 0],
 ];
-
-// udalosti s rozhodnutím; efekt: cash, rep, dem/cap/closed na X dní, restock zľava, wage
-D.EVENTS = [
-  { id: 'infl', e: '🤳', t: 'Influencer ponúka spoluprácu', d: 'Známa slovenská influencerka chce natočiť video o tvojej firme.',
-    a: [{ n: 'Zaplatiť 1 500 €', cash: -1500, dem: [0.3, 7] }, { n: 'Odmietnuť', }] },
-  { id: 'pokaz', e: '💥', t: 'Pokazilo sa zariadenie', d: 'Hlavné zariadenie prestalo fungovať.',
-    a: [{ n: 'Opraviť hneď (900 €)', cash: -900 }, { n: 'Počkať na lacnejšieho technika', cap: [-0.35, 4] }] },
-  { id: 'recenz', e: '⭐', t: 'Zlá recenzia na Google', d: 'Nespokojný zákazník napísal tvrdú recenziu.',
-    a: [{ n: 'Slušne odpovedať a dať zľavu', cash: -50, rep: 3 }, { n: 'Ignorovať', rep: -6 }] },
-  { id: 'fest', e: '🎪', t: 'Mestské dni Michaloviec', d: 'Môžeš mať stánok na festivale.',
-    a: [{ n: 'Prenajať stánok (700 €)', cash: -700, dem: [0.45, 3] }, { n: 'Nejdem', }] },
-  { id: 'dodav', e: '🚛', t: 'Dodávateľ má výpredaj', d: 'Ponúka všetky zásoby o 30 % lacnejšie.',
-    a: [{ n: 'Doplniť všetko so zľavou', restock: 0.7 }, { n: 'Netreba', }] },
-  { id: 'konk', e: '⚔️', t: 'Konkurencia robí veľké zľavy', d: 'Konkurent spustil týždeň mega zliav.',
-    a: [{ n: 'Spustiť vlastnú akciu (1 000 €)', cash: -1000, dem: [0.1, 5] }, { n: 'Nereagovať', dem: [-0.18, 5] }] },
-  { id: 'tv', e: '📺', t: 'Reportáž v televízii', d: 'Regionálna televízia chce o tebe natočiť reportáž.',
-    a: [{ n: 'Jasné, poďte!', rep: 8, dem: [0.15, 4] }, { n: 'Nemám čas', }] },
-  { id: 'sutaz', e: '🏆', t: 'Súťaž Podnikateľ roka', d: 'Tvoja firma bola nominovaná. Prihláška stojí 300 €.',
-    a: [{ n: 'Prihlásiť sa (300 €)', cash: -300, luck: [0.45, 6000, 6] }, { n: 'Nie', }] },
-  { id: 'chrip', e: '🤒', t: 'Chrípková sezóna', d: 'Polovica ľudí je na PN.',
-    a: [{ n: 'Zaplatiť brigádnikov (800 €)', cash: -800 }, { n: 'Zvládneme to', cap: [-0.3, 4] }] },
-  { id: 'elek', e: '⚡', t: 'Výpadok elektriny', d: 'V celej štvrti nejde prúd.',
-    a: [{ n: 'Požičať generátor (1 200 €)', cash: -1200 }, { n: 'Zavrieť na deň', closed: 1 }] },
-  { id: 'futbal', e: '⚽', t: 'Sponzoring futbalového klubu', d: 'Miestny klub hľadá sponzora na dresy.',
-    a: [{ n: 'Sponzorovať (1 000 €)', cash: -1000, rep: 10 }, { n: 'Nie', }] },
-  { id: 'bloger', e: '🍴', t: 'Bloger hľadá najlepší podnik', d: 'Chce vyskúšať tvoje produkty zadarmo.',
-    a: [{ n: 'Dať mu to zadarmo (300 €)', cash: -300, rep: 6, dem: [0.15, 5] }, { n: 'Nie', }] },
-  { id: 'mzda', e: '💬', t: 'Zamestnanci chcú vyššie mzdy', d: 'Tím sa sťažuje, že ceny rastú a výplaty nie.',
-    a: [{ n: 'Pridať 8 %', wage: 0.08, rep: 4 }, { n: 'Odmietnuť', cap: [-0.15, 10], rep: -3 }] },
-  { id: 'grant', e: '🇪🇺', t: 'Eurofondy', d: 'Môžeš požiadať o dotáciu na modernizáciu.',
-    a: [{ n: 'Podať žiadosť (200 €)', cash: -200, luck: [0.5, 4000, 0] }, { n: 'Zbytočná byrokracia', }] },
-];
-
-D.MONTHS = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
-D.DAYS = ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'];
-D.SEASON = [0.85, 0.85, 0.92, 0.95, 1, 1, 0.95, 0.95, 1.05, 1.05, 1.15, 1.35];
 
 D.NEWS = [
-  'Celá hra je prerobená – už to nie je len elektronika!',
-  '8 odvetví v 4 skupinách: Gastro, Služby, Výroba a farma, Obchod',
-  'Holding – podnikaj vo viacerých odvetviach naraz a prepínaj medzi firmami',
-  'Automatizácie na kúpu: doobjednávanie, ceny, HR manažér, účtovník',
-  'Žiadne papierovačky – stačí vybrať cenu (Lacné / Normálne / Drahé / Luxus) a doplniť zásoby',
-  'Konkurenti, ktorých môžeš kúpiť, a pobočky od 4. úrovne',
-  'Majetok – od iPhonu až po futbalový klub a let do vesmíru',
-  'Pauza a zrýchlenie 2× / 5× / 10×, zisk aj keď nehráš (až 3 dni)',
-  'Nová hra – staré uloženie z verzie 1.0 sa nepoužíva',
+  'Úplne nová hra – začínaš ako študent s 500 € a môžeš sa vypracovať až na svetového magnáta',
+  'Interaktívna mapa: celé Slovensko (75 miest), Česko a susedia, 50 miest Európy a svet',
+  '30 odvetví v 8 skupinách – od Bazošu a stánku s langošmi po banky, aerolinky a vesmírnu firmu',
+  '10 úrovní každej prevádzky, prevádzky v ľubovoľnom počte miest',
+  'Sklady v mestách (bežný, chladiaci, veľkoobchod, distribučné centrum), automatizácia až po roboty',
+  'Logistika: kamióny vozia tovar z distribučných centier, vlastná flotila',
+  'Reálna ekonomika, ktorá sa počíta sama – DPH, odvody, daň, inflácia, recesie',
+  'Žiadne vyskakovacie okná – rozhodnutia čakajú v Prehľade',
+  'Ďalšie časti: e-shop a marketing, manažéri, burza a konkurencia, kariéra a výskum',
 ];
 
-// ===== balans (jedno miesto na doladenie tempa hry) =====
-D.BAL = { dem: 1.7 };
-D.ODV.forEach(o => {
-  o.own = Math.round(o.own * D.BAL.dem);
-  o.staff.cap = Math.round(o.staff.cap * D.BAL.dem);
-  o.p.forEach(p => { p.dem = +(p.dem * D.BAL.dem).toFixed(2); });
-});
+D.KX = { autoservis: 1.3, cestovka: 1.25, kadernictvo: 1.2, softver: 1.1, opravy: 1.1 }; // jemné doladenie
+// ===== automatický balans: dopyt každého odvetvia sa dopočíta z cieľového zisku =====
+D.calibrate = function () {
+  D.ODV.forEach(o => {
+    const p1 = o.p.filter(p => p[6] === 1);
+    const margin = p1.reduce((s, p) => s + p[5] * (p[4] - p[3] * (p[7] || o.stock === 'none' ? 1 : 1 + 0.08)), 0); // € marže za deň pri k = 1
+    o.rent = Math.max(30, Math.round(o.start * 0.06));
+    const wage = o.staff[2] * 1.362;
+    const target = o.start * D.TIER[o.tier].ratio + o.rent * 1.25 + wage;
+    o.k = target / (30 * margin) * 1.3 * (D.KX[o.id] || 1);
+    const units = p1.reduce((s, p) => s + p[5], 0) * o.k;  // zákazníkov za deň na 1. úrovni
+    o.own = Math.max(2, Math.round(units * 1.2));
+    o.cap = Math.max(1, Math.round(units * 1.05));          // jeden zamestnanec
+    o.prod = o.p.map(p => ({ id: p[0], n: p[1], e: p[2], cost: p[3], price: p[4], dem: p[5] * o.k, lvl: p[6], svc: !!p[7] || o.stock === 'none' }));
+    o.chlad = o.stock === 'chlad';
+  });
+  D.byId = {}; D.ODV.forEach(o => { D.byId[o.id] = o; });
+};
+D.calibrate();

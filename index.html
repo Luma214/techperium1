@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0f17">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>TechImpérium</title>
+<title>TechImpérium 3.0</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏪</text></svg>">
 <style>:root{
   --bg:#0b0f17;--bg2:#111827;--card:#161e2e;--card2:#1c2638;--line:#263248;--txt:#e8edf7;--mut:#8b98b1;--acc:#4f8cff;--acc2:#7c5cff;
@@ -233,10 +233,25 @@ button.li:first-child{border-top:0}
 .tb-cash b{font-size:15px}
 @media(max-width:420px){.spd button{padding:6px 6px;min-width:28px;font-size:12px}.tb-date b{font-size:12.5px}.tb-sun{display:none}}
 </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* 3.0 */
+#mapWrap{width:100%;height:360px;background:#0b0f17}
+.leaflet-container{font:inherit;background:#0b0f17}
+.truck-ic{font-size:16px;line-height:18px;text-align:center;filter:drop-shadow(0 1px 2px #000)}
+#ticker{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:40;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:var(--sh);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;animation:tin .3s}
+@media(min-width:900px){#ticker{bottom:20px}}
+select{appearance:auto}
+.li[style*="display:block"] .row{align-items:flex-start}
+.tb-cash small{display:block}
+</style>
 </head>
 <body>
 <div id="app"></div>
+<script src="mesta.js"></script>
 <script src="odvetvia.js"></script>
-<script src="hra.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>
