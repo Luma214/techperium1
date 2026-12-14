@@ -52,7 +52,7 @@ var UI = {
         <div class="tb-sun" id="sun">☀️</div><div class="tb-date"><b id="tbDate"></b><small id="tbTime"></small></div>
         <div class="tb-cash"><b id="tbCash"></b><small id="tbNw"></small></div>
         <div class="spd" id="spd">${[0, 1, 2, 5, 10].map(s => `<button data-act="speed" data-a="${s}">${s ? s + '×' : '⏸'}</button>`).join('')}</div></div></header>
-      <div id="wrap"><nav id="nav">${[['home', '🏠', 'Prehľad'], ['mapa', '🗺️', 'Mapa'], ['firmy', '🏢', 'Firmy'], ['log', '📦', 'Logistika'], ['peniaze', '🏦', 'Peniaze'], ['ciele', '🏆', 'Ciele']]
+      <div id="wrap"><nav id="nav">${[['home', '🏠', 'Prehľad'], ['mapa', '🗺️', 'Mapa'], ['firmy', '🏢', 'Firmy'], ['eshop', '🛒', 'E-shop'], ['log', '📦', 'Logistika'], ['peniaze', '🏦', 'Peniaze'], ['ciele', '🏆', 'Ciele']]
         .map(([id, e, n]) => `<button data-act="tab" data-a="${id}" id="nav_${id}"><i>${e}</i>${n}<span class="dot hidden" id="dot_${id}"></span></button>`).join('')}</nav>
       <main id="main"></main></div><div id="ticker" class="hidden"></div>`;
     UI.render();
@@ -102,6 +102,7 @@ var UI = {
       const ls = E.locsOf(co.id), out = ls.filter(l => l.y && l.y.out).length;
       if (out) a.push(['warn', '📦', `${co.name}: v ${out} prevádzkach chýbal tovar. Doplň zásoby.`, 'firmy', co.id]);
     });
+    S.cos.forEach(co => { const es = co.es; if (es && es.lvl && es.y && es.y.lost > 2) a.push(['warn', '🛒', `${co.name}: e-shop zrušil ${UI.num(es.y.lost)} objednávok – doplň expedičný sklad alebo zvýš úroveň e-shopu.`, 'eshop', co.id]); });
     if (!S.auto.hr) S.cos.forEach(co => {
       const ls = E.locsOf(co.id).filter(l => l.y && l.y.want > 5 && l.y.served / l.y.want < 0.85 && !l.y.out);
       if (ls.length) a.push(['warn', '👥', `${co.name}: ${ls.length} prevádzok nestíha zákazníkov – prijmi ľudí.`, 'firmy', co.id]);
@@ -242,6 +243,37 @@ var UI = {
       }).join('')}</div>${byCity.length > 15 ? `<button class="btn sm sec full" style="margin-top:8px" data-act="showAll">${UI.showAll ? 'Menej' : 'Zobraziť všetkých ' + byCity.length + ' miest'}</button>` : ''}</div>`;
   },
 
+  // ================= E-SHOP =================
+  v_eshop() {
+    if (!S.cos.length) return `<div class="card"><h2>🛒 E-shop</h2><div class="mut sm">Najprv si založ firmu na mape.</div></div>`;
+    if (!UI.coSel || !E.co(UI.coSel)) UI.coSel = S.cos[0].id;
+    const co = E.co(UI.coSel), o = odvOf(co.id), es = ES.of(co), L = D.ES.LV[es.lvl], nx = D.ES.LV[es.lvl + 1], c = ES.lvlCost(co), y = es.y;
+    const tabs = `<div class="tabs">${S.cos.map(x => `<button class="${x.id === co.id ? 'on' : ''}" data-act="pickCoEs" data-a="${x.id}">${odvOf(x.id).e} ${UI.esc(x.name)}${x.es && x.es.lvl ? ' 🛒' : ''}</button>`).join('')}</div>`;
+    if (!es.lvl) return tabs + `<div class="card hero"><h2>🛒 ${UI.esc(co.name)} zatiaľ nepredáva online</h2><div class="mut sm">E-shop predáva zo skladu jedného mesta po celej krajine – bez nájmu ďalších prevádzok. Návštevnosť rastie s počtom tvojich prevádzok, reputáciou a reklamou.</div>
+      <button class="btn full" style="margin-top:10px" data-act="esUp" ${S.cash >= c ? '' : 'disabled'}>🚀 ${nx.n} – ${UI.big(c)}</button></div>`;
+    const stars = '★'.repeat(Math.round(es.rating)) + '☆'.repeat(5 - Math.round(es.rating));
+    const cities = [...new Set(E.locsOf(co.id).map(l => l.city))];
+    const hasGoods = o.prod.some(p => !p.svc);
+    return tabs + `<div class="card hero"><div class="row sb"><h2>🛒 ${L.n}</h2><span class="stars">${stars}</span></div>
+        <div class="stats">${UI.stat('Návštevy včera', UI.num(y ? y.visits : 0))}${UI.stat('Objednávky', UI.num(y ? y.orders : 0) + (y && y.lost ? ` <small class="neg">−${UI.num(y.lost)}</small>` : ''))}${UI.stat('Tržby', UI.big(y ? y.rev : 0))}${UI.stat('Zisk po reklame', UI.big(y ? y.profit : 0), y && y.profit < 0 ? 'neg' : 'pos')}</div>
+        <div class="mut xs" style="margin-top:6px">Konverzia ${(ES.conv(co) * 100).toFixed(2)} % · kapacita ${UI.num(L.cap)} objednávok/deň · hodnotenie ${es.rating.toFixed(1)}/5${y && y.lost ? ' · <b class="wrn">objednávky zrušené – chýbal tovar alebo kapacita</b>' : ''}</div>
+        ${nx ? `<button class="btn full" style="margin-top:10px" data-act="esUp" ${S.cash >= c ? '' : 'disabled'}>⬆️ ${nx.n} – ${UI.big(c)}</button>` : '<div class="badge ok" style="margin-top:8px">🌍 Maximálna úroveň</div>'}</div>
+      ${hasGoods ? `<div class="card"><h2>🏬 Expedičný sklad</h2><div class="mut sm">Odtiaľto sa posielajú objednávky. Doplň tu zásoby alebo postav distribučné centrum.</div>
+        <select id="esHub" style="margin-top:8px">${cities.map(x => `<option value="${x}" ${x === es.hub ? 'selected' : ''}>${ctry(x).flag} ${cityOf(x).n}</option>`).join('')}</select>
+        ${(() => { const q = E.quote(co.id, es.hub).cost; return `<button class="btn sm full" style="margin-top:8px" data-act="esRestock" ${q > 0 ? '' : 'disabled'}>🚚 Doplniť sklad ${q > 0 ? UI.big(q) : '(plný)'}</button>`; })()}</div>` : ''}
+      <div class="card"><h2>📣 Marketing ${S.auto.price ? `<button class="btn sm ${es.autoAds ? 'ok' : 'sec'}" data-act="esAuto">${es.autoAds ? '🤖 AUTO zapnuté' : '🤖 Auto rozpočet'}</button>` : ''}</h2>
+        <div class="mut sm">Denný rozpočet na kanál. Viac peňazí = viac návštev, ale každé ďalšie euro prináša menej.</div>
+        <div class="list">${D.ES.CH.map(ch => { const b = es.bud[ch.id] || 0, v = ES.paid(co, ch); return `<div class="li" style="display:block"><div class="row sb"><span class="t sm">${ch.e} ${ch.n}</span><span class="mut xs">${b ? '≈ ' + UI.num(v) + ' návštev/deň' : 'vypnuté'}</span></div>
+          <div class="row wrapf" style="gap:4px;margin-top:6px">${D.ES.BUDGETS.map(x => `<button class="btn sm ${b === x ? '' : 'sec'}" data-act="esBud" data-a="${ch.id}" data-b="${x}" ${es.autoAds ? 'disabled' : ''}>${x ? UI.big(x) : 'Vyp.'}</button>`).join('')}</div></div>`; }).join('')}</div>
+        <div class="mut xs" style="margin-top:6px">Včera minuté na reklamu: ${UI.big(y ? y.ads : 0)} · organické návštevy ≈ ${UI.num(ES.organic(co))}/deň</div></div>
+      ${hasGoods ? `<div class="card"><h2>🚚 Doprava</h2><div class="list">${D.ES.COURIER.map(k => { const dis = k.need === 'truck' && !S.trucks; return `<button class="li" style="width:100%;text-align:left;${dis ? 'opacity:.45' : ''}" data-act="esCourier" data-a="${k.id}" ${dis ? 'disabled' : ''}><div class="ico">${k.e}</div><div class="grow"><div class="t sm">${k.n} ${es.courier === k.id ? '<span class="badge ok">✓</span>' : ''}</div><div class="mut xs">${UI.eur(k.cost)}/balík · ${k.d}</div></div></button>`; }).join('')}</div>
+        <label class="row" style="margin-top:8px;gap:8px"><input type="checkbox" id="esFree" ${es.free ? 'checked' : ''}><span class="sm">Doprava zadarmo (+25 % objednávok, dopravu platíš ty)</span></label></div>` : ''}
+      <div class="card"><h2>🎧 Zákaznícka podpora a reklamácie</h2><div class="stats">${UI.stat('Operátori', es.support)}${UI.stat('Tikety včera', UI.num(y ? y.tickets : 0))}${UI.stat('Vybavia', UI.num(es.support * 70) + '/deň')}${UI.stat('Vrátenia', UI.big(y ? y.ret : 0))}</div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec" data-act="esSup" data-a="-1" ${es.support ? '' : 'disabled'}>➖</button><div class="grow" style="text-align:center"><b>${es.support}</b> operátorov (1 100 €/mes)</div><button class="btn" data-act="esSup" data-a="1">➕</button></div>
+        ${y && y.tickets > es.support * 70 ? `<button class="btn sm ok full" style="margin-top:8px" data-act="esSupRec">✅ Nastaviť na ${Math.ceil(y.tickets / 70)} operátorov</button>` : ''}
+        <div class="mut xs" style="margin-top:6px">Nevybavené tikety a zrušené objednávky znižujú hodnotenie, a tým aj konverziu.</div></div>`;
+  },
+
   // ================= LOGISTIKA =================
   v_log() {
     const dcs = S.wh.filter(w => w.type === 'dc');
@@ -289,7 +321,11 @@ var UI = {
   },
 
   // ---------- akcie ----------
-  onChange(e) { if (e.target.id === 'citySel') { UI.city = e.target.value; UI.render(); MAP.focus(UI.city); } },
+  onChange(e) {
+    if (e.target.id === 'citySel') { UI.city = e.target.value; UI.render(); MAP.focus(UI.city); }
+    if (e.target.id === 'esHub') { const es = ES.of(E.co(UI.coSel)); es.hub = e.target.value; es.planDay = -1; E.save(); UI.render(true); }
+    if (e.target.id === 'esFree') { const es = ES.of(E.co(UI.coSel)); es.free = e.target.checked; es.planDay = -1; E.save(); UI.render(true); }
+  },
   msg(r, ok) { if (r) UI.ticker('⚠️ ' + r); else if (ok) UI.ticker(ok); },
   onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -329,6 +365,14 @@ var UI = {
       case 'restockAll': UI.ticker(`🚚 Objednané za ${UI.big(E.restockAll())}`); break;
       case 'mode': E.co(UI.coSel).mode = a; E.locsOf(UI.coSel).forEach(l => l.dd = null); break;
       case 'upg': UI.msg(E.buyUpg(E.co(UI.coSel), D.UPG.find(u => u[0] === a))); break;
+      case 'pickCoEs': UI.coSel = a; break;
+      case 'esRestock': { const co = E.co(UI.coSel); UI.ticker(`🚚 Objednané za ${UI.big(E.restockCity(co.id, ES.of(co).hub))}`); break; }
+      case 'esUp': UI.msg(ES.upgrade(E.co(UI.coSel)), '🛒 E-shop vylepšený'); break;
+      case 'esBud': ES.of(E.co(UI.coSel)).bud[a] = +bb; ES.of(E.co(UI.coSel)).planDay = -1; break;
+      case 'esAuto': { const es = ES.of(E.co(UI.coSel)); es.autoAds = !es.autoAds; break; }
+      case 'esCourier': ES.of(E.co(UI.coSel)).courier = a; ES.of(E.co(UI.coSel)).planDay = -1; break;
+      case 'esSup': { const es = ES.of(E.co(UI.coSel)); es.support = Math.max(0, es.support + +a); break; }
+      case 'esSupRec': { const es = ES.of(E.co(UI.coSel)); es.support = Math.ceil(es.y.tickets / 70); break; }
       case 'truck': UI.msg(E.buyTruck()); break;
       case 'borrow': UI.msg(E.borrow(+a)); break;
       case 'repay': UI.msg(E.repay(S.loan)); break;
