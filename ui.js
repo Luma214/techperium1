@@ -83,7 +83,7 @@ var UI = {
   },
   top() {
     const dt = dateOf(S.day), h = Math.floor(S.hour), mi = Math.floor((S.hour - h) * 6) * 10;
-    UI.$('tbDate').textContent = `${D.DAYS[(dt.getDay() + 6) % 7]} ${dt.getDate()}. ${D.MONTHS[dt.getMonth()]} ${dt.getFullYear()}`;
+    UI.$('tbDate').textContent = `${D.DAYS[(dt.getDay() + 6) % 7]} ${dt.getDate()}. ${dt.getMonth() + 1}. ${dt.getFullYear()}`;
     UI.$('tbTime').textContent = `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')} · ${h >= OPEN_H && h < CLOSE_H ? 'otvorené' : 'zatvorené'}`;
     UI.$('sun').textContent = h < 6 || h >= 20 ? '🌙' : h < 8 ? '🌅' : h >= 18 ? '🌇' : '☀️';
     document.body.classList.toggle('night', h < 6 || h >= 20);
